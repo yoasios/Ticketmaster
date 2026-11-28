@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-class EventInput(BaseModel):
+class venues(BaseModel):
     name: str
     description: str
     location: str
