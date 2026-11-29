@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Venues - Ticketmaster</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="page">
+        <header class="page-header">
+            <div class="container">
+                <nav class="nav">
+                    <a href="/static/explore_venues.html" class="nav-brand">
+                        <span class="nav-brand-icon">🎟️</span>
+                        Ticketmaster
+                    </a>
+                    <div class="nav-links">
+                        <a href="/static/explore_venues.html" class="nav-link">Explore</a>
+                        <a href="/static/add_venues.html" class="nav-link">List Your Venue</a>
+                        <a href="/static/view_venues.html" class="nav-link active">My Venues</a>
+                        <a href="/static/my_bookings.html" class="nav-link">My Bookings</a>
+                        <a href="/static/dashboard.html" class="nav-link">Dashboard</a>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        <main class="page-content">
+            <div class="container">
+                <section class="hero hero-center mb-8">
+                    <div class="hero-content">
+                        <h1 class="hero-title">My Venues</h1>
+                        <p class="hero-subtitle">Manage your venue listings</p>
+                    </div>
+                </section>
+
+                <div class="flex-between items-center mb-8">
+                    <button onclick="window.location.href='/static/add_venues.html'" class="btn btn-cta btn-lg">Add New Venue</button>
+                </div>
+
+                <div id="venuesList" class="loading">
+                    <div class="loading-spinner"></div>
+                    <p class="mt-4 text-muted">Loading your venues...</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function checkAuth() {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/protected', {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+
+                if (!response.ok) {
+                    window.location.href = '/static/signin.html';
+                }
+            } catch (error) {
+                window.location.href = '/static/signin.html';
+            }
+        }
+
+        async function loadVenues() {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/view_your_venues', {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+
+                if (response.ok) {
+                    const venues = await response.json();
+                    displayVenues(venues);
+                } else {
+                    document.getElementById('venuesList').innerHTML = `
+                        <div class="alert alert-error">
+                            Error loading venues. Please try again.
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                document.getElementById('venuesList').innerHTML = `
+                    <div class="alert alert-error">
+                        Error: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        function displayVenues(venues) {
+            const container = document.getElementById('venuesList');
+
+            if (!venues || venues.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🏢</div>
+                        <h2 class="empty-state-title">No Venues Yet</h2>
+                        <p class="empty-state-description">You haven't listed any venues yet. Start by adding your first venue to begin hosting events.</p>
+                        <button onclick="window.location.href='/static/add_venues.html'" class="btn btn-cta">Add Your First Venue</button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `<div class="venue-list">${venues.map(venue => `
+                <div class="venue-card">
+                    <div class="venue-card-header">
+                        <h3 class="venue-card-title">${venue.name}</h3>
+                        <span class="badge ${venue.status === 'active' ? 'badge-success' : venue.status === 'booked' ? 'badge-warning' : 'badge-error'}">
+                            ${venue.status === 'active' ? 'Active' : venue.status === 'booked' ? 'Booked' : 'Inactive'}
+                        </span>
+                    </div>
+                    <div class="venue-card-body">
+                        <div class="venue-card-field">
+                            <div class="venue-card-label">Location</div>
+                            <div class="venue-card-value">${venue.location}</div>
+                        </div>
+                        <div class="venue-card-field">
+                            <div class="venue-card-label">Description</div>
+                            <div class="venue-card-value">${venue.description}</div>
+                        </div>
+                        <div class="venue-card-field">
+                            <div class="venue-card-label">Price per Hour</div>
+                            <div class="venue-card-value price">$${venue.price_per_hour}</div>
+                        </div>
+                        <div class="venue-card-field">
+                            <div class="venue-card-label">Category</div>
+                            <div class="venue-card-value">${venue.category || 'Not specified'}</div>
+                        </div>
+                        <div class="venue-card-field">
+                            <div class="venue-card-label">Capacity</div>
+                            <div class="venue-card-value">${venue.max_capacity} total seats${venue.front_seats !== null ? ` (${venue.front_seats} front / ${venue.middle_seats} middle / ${venue.back_seats} back)` : ''}</div>
+                        </div>
+                    </div>
+                    <div class="venue-card-footer">
+                        <span>Created: ${new Date(venue.created_at).toLocaleDateString()}</span>
+                        <div style="display: flex; gap: var(--spacing-2);">
+                            <a href="/static/edit_venues.html?venue_id=${venue.venue_id}" class="btn btn-sm btn-primary">Edit Venue</a>
+                        </div>
+                    </div>
+                </div>
+            `).join('')}</div>`;
+        }
+
+        checkAuth();
+        loadVenues();
+    </script>
+</body>
+</html>

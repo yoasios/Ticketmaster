@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Venue - Ticketmaster</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="page">
+        <header class="page-header">
+            <div class="container">
+                <nav class="nav">
+                    <a href="/static/explore_venues.html" class="nav-brand">
+                        <span class="nav-brand-icon">🎟️</span>
+                        Ticketmaster
+                    </a>
+                    <div class="nav-links">
+                        <a href="/static/explore_venues.html" class="nav-link">Explore</a>
+                        <a href="/static/add_venues.html" class="nav-link active">List Your Venue</a>
+                        <a href="/static/view_venues.html" class="nav-link">My Venues</a>
+                        <a href="/static/my_bookings.html" class="nav-link">My Bookings</a>
+                        <a href="/static/dashboard.html" class="nav-link">Dashboard</a>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        <main class="page-content">
+            <div class="container">
+                <section class="hero hero-center mb-8">
+                    <div class="hero-content">
+                        <h1 class="hero-title">Add New Venue</h1>
+                        <p class="hero-subtitle">List your venue for events and start hosting</p>
+                    </div>
+                </section>
+
+                <div class="card card-elevated">
+                    <div class="card-body">
+                        <form id="add-venue-form">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label" for="name">Venue Name <span style="color: var(--color-danger);">*</span></label>
+                                    <input type="text" id="name" name="name" class="form-input" required placeholder="e.g., Grand Event Hall">
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label class="form-label" for="location">Location <span style="color: var(--color-danger);">*</span></label>
+                                    <input type="text" id="location" name="location" class="form-input" required placeholder="e.g., 123 Main Street, New York">
+                                </div>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label class="form-label" for="description">Description <span style="color: var(--color-danger);">*</span></label>
+                                <textarea id="description" name="description" class="form-textarea" required placeholder="Describe your venue, its capacity, amenities, and what makes it special..."></textarea>
+                            </div>
+                            
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label" for="price_per_hour">Price per Hour ($) <span style="color: var(--color-danger);">*</span></label>
+                                    <input type="number" id="price_per_hour" name="price_per_hour" class="form-input" min="1" required placeholder="e.g., 500">
+                                    <p class="form-hint">Set your hourly rental rate</p>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label" for="category">Category</label>
+                                    <select id="category" name="category" class="form-select">
+                                        <option value="">Select a category (optional)</option>
+                                        <option value="Music & Concerts">Music & Concerts</option>
+                                        <option value="Comedy & Entertainment">Comedy & Entertainment</option>
+                                        <option value="Knowledge & Learning">Knowledge & Learning</option>
+                                        <option value="Business & Networking">Business & Networking</option>
+                                        <option value="Social & Cultural Events">Social & Cultural Events</option>
+                                        <option value="Others">Others</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label" for="status">Status</label>
+                                    <select id="status" name="status" class="form-select" required>
+                                        <option value="active">Active - Available for booking</option>
+                                        <option value="inactive">Inactive - Not available</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <h3 class="text-lg mt-6 mb-4">Seating Capacity</h3>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label" for="max_capacity">Max Capacity <span style="color: var(--color-danger);">*</span></label>
+                                    <input type="number" id="max_capacity" name="max_capacity" class="form-input" min="1" required placeholder="e.g., 50">
+                                    <p class="form-hint">Small venues (&lt;55 seats): Just total capacity | Large venues (55+): Will require seat breakdown</p>
+                                </div>
+                            </div>
+
+                            <div id="seat-breakdown-section" style="display: none; margin-top: var(--spacing-4);">
+                                <p style="color: var(--color-text-secondary); margin-bottom: var(--spacing-3); font-size: var(--font-size-sm);">
+                                    For venues with 55+ capacity, please provide a seat breakdown:
+                                </p>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label class="form-label" for="front_seats">Front Seats <span style="color: var(--color-danger);">*</span></label>
+                                        <input type="number" id="front_seats" name="front_seats" class="form-input" min="0" placeholder="e.g., 20">
+                                        <p class="form-hint">Front section seats</p>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label class="form-label" for="middle_seats">Middle Seats <span style="color: var(--color-danger);">*</span></label>
+                                        <input type="number" id="middle_seats" name="middle_seats" class="form-input" min="0" placeholder="e.g., 15">
+                                        <p class="form-hint">Middle section seats</p>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label class="form-label" for="back_seats">Back Seats <span style="color: var(--color-danger);">*</span></label>
+                                        <input type="number" id="back_seats" name="back_seats" class="form-input" min="0" placeholder="e.g., 15">
+                                        <p class="form-hint">Back section seats</p>
+                                    </div>
+                                </div>
+                                <p id="capacity-hint" style="color: var(--color-accent); font-size: var(--font-size-sm); margin-top: var(--spacing-2);"></p>
+                            </div>
+                            
+                            <div id="error-message" class="alert alert-error" style="display: none;"></div>
+                            <div id="success-message" class="alert alert-success" style="display: none;"></div>
+                            
+                            <div class="form-actions mt-8">
+                                <button type="submit" class="btn btn-cta btn-block btn-lg">List Your Venue</button>
+                                <button type="button" onclick="window.location.href='/static/view_venues.html'" class="btn btn-secondary btn-block">Cancel</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Info Box -->
+                <div class="card card-flat mt-6" style="background: var(--color-bg-secondary);">
+                    <div class="card-body">
+                        <h4 class="mb-3">Tips for a Successful Listing</h4>
+                        <ul class="text-muted" style="padding-left: var(--spacing-5); line-height: var(--line-height-relaxed);">
+                            <li class="mb-2">Use a clear, descriptive venue name</li>
+                            <li class="mb-2">Include detailed information about capacity and amenities</li>
+                            <li class="mb-2">Set competitive pricing based on your location and venue quality</li>
+                            <li>Choose the most appropriate category for better discoverability</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function checkAuth() {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/protected', {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+
+                if (!response.ok) {
+                    window.location.href = '/static/signin.html';
+                }
+            } catch (error) {
+                window.location.href = '/static/signin.html';
+            }
+        }
+
+        // Handle capacity-based seat breakdown visibility
+        const maxCapacityInput = document.getElementById('max_capacity');
+        const seatBreakdownSection = document.getElementById('seat-breakdown-section');
+        const frontSeatsInput = document.getElementById('front_seats');
+        const middleSeatsInput = document.getElementById('middle_seats');
+        const backSeatsInput = document.getElementById('back_seats');
+        const capacityHint = document.getElementById('capacity-hint');
+
+        function updateSeatBreakdownVisibility() {
+            const maxCapacity = parseInt(maxCapacityInput.value) || 0;
+
+            if (maxCapacity >= 55) {
+                seatBreakdownSection.style.display = 'block';
+                frontSeatsInput.required = true;
+                middleSeatsInput.required = true;
+                backSeatsInput.required = true;
+            } else {
+                seatBreakdownSection.style.display = 'none';
+                frontSeatsInput.required = false;
+                middleSeatsInput.required = false;
+                backSeatsInput.required = false;
+                frontSeatsInput.value = '';
+                middleSeatsInput.value = '';
+                backSeatsInput.value = '';
+            }
+        }
+
+        function updateCapacityHint() {
+            const maxCapacity = parseInt(maxCapacityInput.value) || 0;
+            const front = parseInt(frontSeatsInput.value) || 0;
+            const middle = parseInt(middleSeatsInput.value) || 0;
+            const back = parseInt(backSeatsInput.value) || 0;
+            const total = front + middle + back;
+
+            if (maxCapacity >= 55) {
+                if (total === maxCapacity) {
+                    capacityHint.textContent = `Perfect! Breakdown matches total (${total} seats)`;
+                    capacityHint.style.color = 'var(--color-success)';
+                } else if (total > 0) {
+                    capacityHint.textContent = `Current breakdown: ${total} seats (need ${maxCapacity})`;
+                    capacityHint.style.color = 'var(--color-danger)';
+                } else {
+                    capacityHint.textContent = `Please provide breakdown that sums to ${maxCapacity} seats`;
+                    capacityHint.style.color = 'var(--color-accent)';
+                }
+            }
+        }
+
+        maxCapacityInput.addEventListener('input', () => {
+            updateSeatBreakdownVisibility();
+            updateCapacityHint();
+        });
+
+        frontSeatsInput.addEventListener('input', updateCapacityHint);
+        middleSeatsInput.addEventListener('input', updateCapacityHint);
+        backSeatsInput.addEventListener('input', updateCapacityHint);
+
+        document.getElementById('add-venue-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            // Prevent double submission
+            const submitBtn = document.querySelector('#add-venue-form button[type="submit"]');
+            if (submitBtn.disabled) return;
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Processing...';
+
+            const maxCapacity = parseInt(document.getElementById('max_capacity').value);
+            const formData = {
+                name: document.getElementById('name').value,
+                description: document.getElementById('description').value,
+                location: document.getElementById('location').value,
+                price_per_hour: parseInt(document.getElementById('price_per_hour').value),
+                category: document.getElementById('category').value || null,
+                status: document.getElementById('status').value,
+                max_capacity: maxCapacity
+            };
+
+            // Only include seat breakdown for large venues
+            if (maxCapacity >= 55) {
+                formData.front_seats = parseInt(document.getElementById('front_seats').value);
+                formData.middle_seats = parseInt(document.getElementById('middle_seats').value);
+                formData.back_seats = parseInt(document.getElementById('back_seats').value);
+            }
+
+            try {
+                const response = await fetch('http://127.0.0.1:8000/add_venues', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+
+                if (response.ok) {
+                    showSuccess('Venue listed successfully! Redirecting to your venues...');
+                    setTimeout(() => {
+                        window.location.href = '/static/view_venues.html';
+                    }, 2000);
+                } else {
+                    const error = await response.json();
+                    if (response.status === 409) {
+                        showError('You already have a venue with this name. Please choose a different name.');
+                    } else {
+                        showError(error.detail || 'Failed to list venue');
+                    }
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'List Your Venue';
+                }
+            } catch (error) {
+                showError('Error listing venue. Please try again.');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'List Your Venue';
+            }
+        });
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'flex';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+        
+        function showSuccess(message) {
+            const successDiv = document.getElementById('success-message');
+            successDiv.textContent = message;
+            successDiv.style.display = 'flex';
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 5000);
+        }
+        
+        checkAuth();
+    </script>
+</body>
+</html>

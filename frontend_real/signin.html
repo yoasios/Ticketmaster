@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account - Ticketmaster</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="auth-page">
+        <div class="card auth-card card-elevated">
+            <div class="auth-header">
+                <h1 class="display-2">Create Account</h1>
+                <p class="lead">Join Ticketmaster to manage your venues</p>
+            </div>
+            
+            <div class="card-body">
+                <form id="signin-form">
+                    <div class="form-group">
+                        <label class="form-label" for="username">Your Name</label>
+                        <input type="text" id="username" name="username" class="form-input" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label" for="email">Email</label>
+                        <input type="email" id="email" name="email" class="form-input" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="form-label" for="password">Password</label>
+                        <input type="password" id="password" name="hash_password" class="form-input" required minlength="6">
+                        <p class="form-hint">Passwords must be at least 6 characters</p>
+                    </div>
+                    
+                    <div id="error-message" class="alert alert-error" style="display: none;"></div>
+                    <div id="success-message" class="alert alert-success" style="display: none;"></div>
+                    
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-cta btn-block btn-lg">Create Your Ticketmaster Account</button>
+                    <button type="button" onclick="window.location.href='/static/login.html'" class="btn btn-secondary btn-block">Sign In Instead</button>
+                    <button type="button" onclick="window.location.href='/'" class="btn btn-ghost btn-block">Back to Home</button>
+                    <p class="text-center mt-6 text-muted text-sm">
+                        By creating an account, you agree to our Terms of Service
+                    </p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('signin-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = {
+                username: document.getElementById('username').value,
+                email: document.getElementById('email').value,
+                hash_password: document.getElementById('password').value
+            };
+            
+            try {
+                const response = await fetch('http://127.0.0.1:8000/signin', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify(formData)
+                });
+                
+                if (response.ok) {
+                    showSuccess('Account created successfully! Redirecting to dashboard...');
+                    setTimeout(() => {
+                        window.location.href = '/static/dashboard.html';
+                    }, 2000);
+                } else {
+                    const error = await response.json();
+                    showError(error.detail || 'Failed to create account');
+                }
+            } catch (error) {
+                showError('Error creating account. Please try again.');
+            }
+        });
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'flex';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+        
+        function showSuccess(message) {
+            const successDiv = document.getElementById('success-message');
+            successDiv.textContent = message;
+            successDiv.style.display = 'flex';
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

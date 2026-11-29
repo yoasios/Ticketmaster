@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explore Venues - Ticketmaster</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="page">
+        <header class="page-header">
+            <div class="container">
+                <nav class="nav">
+                    <a href="/static/explore_venues.html" class="nav-brand">
+                        <span class="nav-brand-icon">🎟️</span>
+                        Ticketmaster
+                    </a>
+                    <div class="nav-links">
+                        <a href="/static/explore_venues.html" class="nav-link active">Explore</a>
+                        <a href="/static/add_venues.html" class="nav-link">List Your Venue</a>
+                        <a href="/static/view_venues.html" class="nav-link">My Venues</a>
+                        <a href="/static/my_bookings.html" class="nav-link">My Bookings</a>
+                        <a href="/static/dashboard.html" class="nav-link">Dashboard</a>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        <main class="page-content">
+            <div class="container">
+                <!-- Hero Section -->
+                <section class="hero hero-center mb-8">
+                    <div class="hero-content">
+                        <h1 class="hero-title">Explore Venues</h1>
+                        <p class="hero-subtitle">Discover the perfect venue for your event</p>
+                    </div>
+                </section>
+
+                <!-- Search and Filter Bar -->
+                <div class="card card-elevated mb-8">
+                    <div class="card-body">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label class="form-label" for="search">Search Venues</label>
+                                <input type="text" id="search" name="search" class="form-input" placeholder="Search by name, location, or description...">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="category">Category</label>
+                                <select id="category" name="category" class="form-select">
+                                    <option value="">All Categories</option>
+                                    <option value="Music & Concerts">Music & Concerts</option>
+                                    <option value="Comedy & Entertainment">Comedy & Entertainment</option>
+                                    <option value="Knowledge & Learning">Knowledge & Learning</option>
+                                    <option value="Business & Networking">Business & Networking</option>
+                                    <option value="Social & Cultural Events">Social & Cultural Events</option>
+                                    <option value="Others">Others</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="flex-between items-center mt-4">
+                            <button type="button" id="search-btn" class="btn btn-cta btn-lg">Search</button>
+                            <button type="button" id="clear-btn" class="btn btn-ghost">Clear All Filters</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="venuesList" class="loading">
+                    <div class="loading-spinner"></div>
+                    <p class="mt-4 text-muted">Loading venues...</p>
+                </div>
+                
+                <div id="load-more-container" class="text-center mt-8" style="display: none;">
+                    <button id="load-more-btn" class="btn btn-secondary btn-lg">Load More Venues</button>
+                    <p id="showing-count" class="mt-3 text-muted text-sm"></p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function checkAuth() {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/protected', {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+
+                if (!response.ok) {
+                    window.location.href = '/static/signin.html';
+                }
+            } catch (error) {
+                window.location.href = '/static/signin.html';
+            }
+        }
+
+        let currentSkip = 0;
+        const limit = 50;
+        let totalVenues = 0;
+        let currentVenues = [];
+
+        async function loadVenues(append = false) {
+            const search = document.getElementById('search').value;
+            const category = document.getElementById('category').value;
+            
+            let url;
+            const params = new URLSearchParams();
+            
+            if (search) {
+                params.append('q', search);
+                if (category) params.append('category', category);
+                params.append('skip', currentSkip);
+                params.append('limit', limit);
+                url = `http://127.0.0.1:8000/search_venues?${params.toString()}`;
+            } else {
+                if (category) params.append('category', category);
+                params.append('skip', currentSkip);
+                params.append('limit', limit);
+                url = `http://127.0.0.1:8000/explore_venues?${params.toString()}`;
+            }
+            
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    totalVenues = data.total;
+                    
+                    if (append) {
+                        currentVenues = currentVenues.concat(data.venues);
+                    } else {
+                        currentVenues = data.venues;
+                    }
+                    
+                    displayVenues(currentVenues);
+                    
+                    const loadMoreContainer = document.getElementById('load-more-container');
+                    const loadMoreBtn = document.getElementById('load-more-btn');
+                    const showingCount = document.getElementById('showing-count');
+                    
+                    if (data.has_more) {
+                        loadMoreContainer.style.display = 'block';
+                        loadMoreBtn.style.display = 'inline-block';
+                        showingCount.textContent = `Showing ${currentVenues.length} of ${totalVenues} venues`;
+                    } else {
+                        loadMoreContainer.style.display = 'block';
+                        loadMoreBtn.style.display = 'none';
+                        showingCount.textContent = `Showing all ${totalVenues} venues`;
+                    }
+                } else {
+                    document.getElementById('venuesList').innerHTML = `
+                        <div class="alert alert-error">
+                            Error loading venues. Please try again.
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                document.getElementById('venuesList').innerHTML = `
+                    <div class="alert alert-error">
+                        Error: ${error.message}
+                    </div>
+                `;
+            }
+        }
+
+        function displayVenues(venues) {
+            const container = document.getElementById('venuesList');
+
+            if (!venues || venues.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🔍</div>
+                        <h2 class="empty-state-title">No Venues Found</h2>
+                        <p class="empty-state-description">Try adjusting your search filters or check back later for new listings.</p>
+                        <button onclick="window.location.href='/static/dashboard.html'" class="btn btn-secondary">Back to Dashboard</button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `<div class="venue-list">${venues.map(venue => `
+                <div class="venue-card">
+                    <div class="venue-card-header">
+                        <h3 class="venue-card-title">${venue.name}</h3>
+                        <span class="badge ${venue.status === 'active' ? 'badge-success' : venue.status === 'booked' ? 'badge-warning' : 'badge-error'}">
+                            ${venue.status === 'active' ? 'Available' : venue.status === 'booked' ? 'Booked' : 'Unavailable'}
+                        </span>
+                    </div>
+                    <div class="venue-card-body">
+                        <div class="venue-card-field">
+                            <div class="venue-card-label">Location</div>
+                            <div class="venue-card-value">${venue.location}</div>
+                        </div>
+                        <div class="venue-card-field">
+                            <div class="venue-card-label">Description</div>
+                            <div class="venue-card-value">${venue.description}</div>
+                        </div>
+                        <div class="venue-card-field">
+                            <div class="venue-card-label">Price per Hour</div>
+                            <div class="venue-card-value price">$${venue.price_per_hour}</div>
+                        </div>
+                        <div class="venue-card-field">
+                            <div class="venue-card-label">Category</div>
+                            <div class="venue-card-value">${venue.category || 'Not specified'}</div>
+                        </div>
+                        <div class="venue-card-field">
+                            <div class="venue-card-label">Capacity</div>
+                            <div class="venue-card-value">${venue.max_capacity} total seats${venue.front_seats !== null ? ` (${venue.front_seats} front / ${venue.middle_seats} middle / ${venue.back_seats} back)` : ''}</div>
+                        </div>
+                    </div>
+                    <div class="venue-card-footer">
+                        <span>Added: ${new Date(venue.created_at).toLocaleDateString()}</span>
+                        ${venue.status === 'active' ? 
+                            `<a href="/static/book_venue.html?venue_id=${venue.venue_id}" class="btn btn-cta btn-sm">Book This Venue</a>` : 
+                            '<span class="helper-text">Not available for booking</span>'}
+                    </div>
+                </div>
+            `).join('')}</div>`;
+        }
+
+        document.getElementById('search-btn').addEventListener('click', () => {
+            currentSkip = 0;
+            loadVenues(false);
+        });
+        
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            document.getElementById('search').value = '';
+            document.getElementById('category').value = '';
+            currentSkip = 0;
+            loadVenues(false);
+        });
+        
+        document.getElementById('search').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                currentSkip = 0;
+                loadVenues(false);
+            }
+        });
+        
+        document.getElementById('load-more-btn').addEventListener('click', () => {
+            currentSkip += limit;
+            loadVenues(true);
+        });
+
+        checkAuth();
+        loadVenues();
+    </script>
+</body>
+</html>

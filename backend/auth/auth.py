@@ -1,8 +1,11 @@
 import jwt
-from fastapi import Response, Request, HTTPException
+from fastapi import Response, Request, HTTPException, Depends
+from sqlalchemy.orm import Session
 import os
 from dotenv import load_dotenv
 import time
+from backend.utility.database import get_db
+from backend.models.user_data import User
 
 load_dotenv()
 
@@ -39,3 +42,22 @@ def decode_token(request: Request):
 
 def get_current_user(request: Request):
     return decode_token(request)
+
+def get_authenticated_user(request: Request, db: Session = Depends(get_db)):
+    """
+    Dependency that verifies JWT token and checks if user exists in database.
+    Returns the user_id if valid.
+    Raises HTTPException if token is invalid or user doesn't exist.
+    """
+    token_data = decode_token(request)
+    user_id = token_data.get("user_id")
+
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    # Check if user exists in database
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="User not found")
+
+    return user_id

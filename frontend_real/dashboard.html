@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Ticketmaster</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="page">
+        <header class="page-header">
+            <div class="container">
+                <nav class="nav">
+                    <a href="/static/explore_venues.html" class="nav-brand">
+                        <span class="nav-brand-icon">🎟️</span>
+                        Ticketmaster
+                    </a>
+                    <div class="nav-links">
+                        <a href="/static/explore_venues.html" class="nav-link">Explore</a>
+                        <a href="/static/add_venues.html" class="nav-link">List Your Venue</a>
+                        <a href="/static/view_venues.html" class="nav-link">My Venues</a>
+                        <a href="/static/my_bookings.html" class="nav-link">My Bookings</a>
+                        <a href="/static/dashboard.html" class="nav-link active">Dashboard</a>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        <main class="page-content">
+            <div class="container">
+                <!-- Hero Section -->
+                <section class="hero hero-center mb-8">
+                    <div class="hero-content">
+                        <h1 class="hero-title">Welcome Back</h1>
+                        <p class="hero-subtitle" id="userInfo">Loading your profile...</p>
+                    </div>
+                </section>
+
+                <!-- Quick Actions -->
+                <div class="grid grid-auto mb-8">
+                    <div class="card card-elevated" style="cursor: pointer;" onclick="window.location.href='/static/add_venues.html'">
+                        <div class="card-body card-body-lg text-center">
+                            <div class="text-6xl mb-6">🏢</div>
+                            <h3 class="mb-2">Add New Venue</h3>
+                            <p class="text-muted">List a new venue for events</p>
+                        </div>
+                    </div>
+                    
+                    <div class="card card-elevated" style="cursor: pointer;" onclick="window.location.href='/static/view_venues.html'">
+                        <div class="card-body card-body-lg text-center">
+                            <div class="text-6xl mb-6">📋</div>
+                            <h3 class="mb-2">My Venues</h3>
+                            <p class="text-muted">Manage your existing venues</p>
+                        </div>
+                    </div>
+                    
+                    <div class="card card-elevated" style="cursor: pointer;" onclick="window.location.href='/static/my_bookings.html'">
+                        <div class="card-body card-body-lg text-center">
+                            <div class="text-6xl mb-6">🎫</div>
+                            <h3 class="mb-2">My Bookings</h3>
+                            <p class="text-muted">View your venue bookings</p>
+                        </div>
+                    </div>
+                    
+                    <div class="card card-elevated" style="cursor: pointer;" onclick="window.location.href='/static/explore_venues.html'">
+                        <div class="card-body card-body-lg text-center">
+                            <div class="text-6xl mb-6">🔍</div>
+                            <h3 class="mb-2">Explore Venues</h3>
+                            <p class="text-muted">Discover available venues</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sign Out -->
+                <div class="mt-8">
+                    <button onclick="logout()" class="btn btn-danger btn-block btn-lg">Sign Out</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function checkAuth() {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/protected', {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    document.getElementById('userInfo').textContent = `Manage your venues and events`;
+                } else {
+                    window.location.href = '/static/signin.html';
+                }
+            } catch (error) {
+                window.location.href = '/static/signin.html';
+            }
+        }
+
+        async function logout() {
+            try {
+                await fetch('http://127.0.0.1:8000/logout', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                window.location.href = '/static/signin.html';
+            } catch (error) {
+                console.error('Logout error:', error);
+            }
+        }
+
+        checkAuth();
+    </script>
+</body>
+</html>

@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Venue - Ticketmaster</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <div class="page">
+        <header class="page-header">
+            <div class="container">
+                <nav class="nav">
+                    <a href="/static/explore_venues.html" class="nav-brand">
+                        <span class="nav-brand-icon">🎟️</span>
+                        Ticketmaster
+                    </a>
+                    <div class="nav-links">
+                        <a href="/static/explore_venues.html" class="nav-link">Explore</a>
+                        <a href="/static/add_venues.html" class="nav-link">List Your Venue</a>
+                        <a href="/static/view_venues.html" class="nav-link">My Venues</a>
+                        <a href="/static/my_bookings.html" class="nav-link">My Bookings</a>
+                        <a href="/static/dashboard.html" class="nav-link">Dashboard</a>
+                    </div>
+                </nav>
+            </div>
+        </header>
+
+        <main class="page-content">
+            <div class="container">
+                <section class="hero hero-center mb-8">
+                    <div class="hero-content">
+                        <h1 class="hero-title">Book This Venue</h1>
+                        <p class="hero-subtitle">Complete your booking details below</p>
+                    </div>
+                </section>
+
+                <div id="loading" class="loading">
+                    <div class="loading-spinner"></div>
+                    <p class="mt-4 text-muted">Loading venue details...</p>
+                </div>
+
+                <div id="venue-details" class="card card-elevated mb-8" style="display: none; background: var(--gradient-hero-dark); color: var(--color-text-inverse);">
+                    <div class="card-body">
+                        <h2 class="display-3 mb-4" style="color: var(--color-primary);" id="venue-name">Venue Name</h2>
+                        <p class="mb-2" id="venue-location">Location</p>
+                        <p class="mb-2" id="venue-category">Category</p>
+                        <p class="mb-2" id="venue-capacity">Capacity</p>
+                        <p class="display-2 mt-4" style="color: var(--color-primary);" id="venue-price">Price: $100/hour</p>
+                    </div>
+                </div>
+
+                <form id="booking-form" style="display: none;">
+                    <div class="card card-elevated mb-8">
+                        <div class="card-body">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label" for="date">Booking Date *</label>
+                                    <input type="date" id="date" name="date" class="form-input" required min="">
+                                    <p class="form-hint">Select a future date</p>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label" for="entry_time">Entry Time *</label>
+                                    <input type="datetime-local" id="entry_time" name="entry_time" class="form-input" required min="">
+                                    <p class="form-hint">When should attendees arrive?</p>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="form-label" for="how_long">Duration (hours) *</label>
+                                    <input type="number" id="how_long" name="how_long" class="form-input" min="1" max="720" required>
+                                    <p class="form-hint">1-720 hours (up to 30 days)</p>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label" for="how_many_people">Attendee Limit (optional)</label>
+                                    <input type="number" id="how_many_people" name="how_many_people" class="form-input" min="1">
+                                    <p class="form-hint">Maximum attendees (optional)</p>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="name_event">Event Name *</label>
+                                <input type="text" id="name_event" name="name_event" class="form-input" required>
+                                <p class="form-hint">What's your event called?</p>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="form-label" for="description">Event Description *</label>
+                                <textarea id="description" name="description" class="form-textarea" rows="4" required></textarea>
+                                <p class="form-hint">Describe your event</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card card-elevated mb-8" style="background: var(--gradient-success); color: var(--color-text-inverse); text-align: center;">
+                        <div class="card-body">
+                            <h3 class="display-3 mb-3">Total Price</h3>
+                            <p class="display-1" id="total-price">$0.00</p>
+                            <p class="text-sm opacity-80">Calculated: Venue hourly rate × duration</p>
+                        </div>
+                    </div>
+
+                    <div class="form-actions form-actions-horizontal">
+                        <button type="button" class="btn btn-secondary" onclick="window.history.back()">Cancel</button>
+                        <button type="submit" class="btn btn-cta btn-lg">Complete Booking</button>
+                    </div>
+                </form>
+
+                <div id="error-message" class="alert alert-error" style="display: none;"></div>
+                <div id="success-message" class="alert alert-success" style="display: none;"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const venueId = new URLSearchParams(window.location.search).get('venue_id');
+        let venuePrice = 0;
+
+        // Check authentication
+        async function checkAuth() {
+            try {
+                const response = await fetch('http://127.0.0.1:8000/protected', {
+                    credentials: 'include'
+                });
+                if (!response.ok) {
+                    window.location.href = '/static/login.html';
+                }
+            } catch (error) {
+                window.location.href = '/static/login.html';
+            }
+        }
+
+        // Load venue details
+        async function loadVenue() {
+            try {
+                const response = await fetch(`http://127.0.0.1:8000/venue/${venueId}`, {
+                    credentials: 'include'
+                });
+                
+                if (!response.ok) {
+                    showError('Failed to fetch venue');
+                    return;
+                }
+                
+                const venue = await response.json();
+                
+                if (!venue || !venue.venue_id) {
+                    showError('Venue not found');
+                    return;
+                }
+
+                document.getElementById('venue-name').textContent = venue.name || 'Unknown Venue';
+                document.getElementById('venue-location').textContent = venue.location || 'Unknown Location';
+                document.getElementById('venue-category').textContent = venue.category || 'Not specified';
+                document.getElementById('venue-capacity').textContent = `Capacity: ${venue.max_capacity || 0}`;
+                document.getElementById('venue-price').textContent = `Price: $${venue.price_per_hour || 0}/hour`;
+                
+                venuePrice = parseFloat(venue.price_per_hour) || 0;
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('venue-details').style.display = 'block';
+                document.getElementById('booking-form').style.display = 'block';
+            } catch (error) {
+                console.error('Error loading venue:', error);
+                showError('Failed to load venue details');
+            }
+        }
+
+        // Calculate total price
+        function calculatePrice() {
+            const durationInput = document.getElementById('how_long').value;
+            const duration = parseInt(durationInput) || 0;
+            const total = venuePrice * duration;
+            const priceElement = document.getElementById('total-price');
+            if (priceElement) {
+                priceElement.textContent = `$${total.toFixed(2)}`;
+            }
+        }
+
+        // Submit booking
+        async function submitBooking(e) {
+            e.preventDefault();
+            
+            // Prevent double submission
+            const submitBtn = document.querySelector('button[type="submit"]');
+            if (submitBtn.disabled) return;
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Processing...';
+            
+            // Clear previous messages
+            document.getElementById('error-message').style.display = 'none';
+            document.getElementById('success-message').style.display = 'none';
+            
+            const duration = parseInt(document.getElementById('how_long').value);
+            const people = document.getElementById('how_many_people').value;
+            
+            if (!duration || duration <= 0) {
+                showError('Please enter a valid duration');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Complete Booking';
+                return;
+            }
+            
+            const bookingData = {
+                venue_id: parseInt(venueId),
+                how_long: duration,
+                how_many_people: people ? parseInt(people) : null,
+                date: document.getElementById('date').value,
+                name_event: document.getElementById('name_event').value,
+                description: document.getElementById('description').value,
+                entry_time: document.getElementById('entry_time').value.replace('T', ' ') + ':00'
+            };
+
+            console.log('Submitting booking:', bookingData);
+
+            try {
+                const response = await fetch('http://127.0.0.1:8000/book_venue', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(bookingData)
+                });
+
+                const data = await response.json();
+                console.log('Booking response:', data);
+
+                if (response.ok) {
+                    const totalPrice = typeof data.total_price === 'number' ? data.total_price : 0;
+                    showSuccess(`Booking confirmed! Total: $${totalPrice.toFixed(2)}`);
+                    setTimeout(() => {
+                        window.location.href = '/static/my_bookings.html';
+                    }, 2000);
+                } else {
+                    const errorMessage = typeof data.detail === 'string' ? data.detail : 
+                                       typeof data.detail === 'object' ? JSON.stringify(data.detail) : 
+                                       'Booking failed';
+                    if (response.status === 409) {
+                        showError('You already have a booking for this venue on this date. Please choose a different date.');
+                    } else {
+                        showError(errorMessage);
+                    }
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Complete Booking';
+                }
+            } catch (error) {
+                console.error('Booking error:', error);
+                showError('Failed to submit booking. Please try again.');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Complete Booking';
+            }
+        }
+
+        function showError(message) {
+            console.error('Error:', message);
+            const errorDiv = document.getElementById('error-message');
+            if (errorDiv) {
+                if (typeof message === 'object') {
+                    errorDiv.textContent = message.detail || message.message || JSON.stringify(message);
+                } else {
+                    errorDiv.textContent = message;
+                }
+                errorDiv.style.display = 'block';
+            }
+            const successDiv = document.getElementById('success-message');
+            if (successDiv) {
+                successDiv.style.display = 'none';
+            }
+        }
+
+        function showSuccess(message) {
+            console.log('Success:', message);
+            const successDiv = document.getElementById('success-message');
+            if (successDiv) {
+                if (typeof message === 'object') {
+                    successDiv.textContent = message.message || JSON.stringify(message);
+                } else {
+                    successDiv.textContent = message;
+                }
+                successDiv.style.display = 'block';
+            }
+            const errorDiv = document.getElementById('error-message');
+            if (errorDiv) {
+                errorDiv.style.display = 'none';
+            }
+        }
+
+        // Initialize
+        checkAuth();
+        loadVenue();
+        
+        // Set minimum date to today
+        const today = new Date().toISOString().split('T')[0];
+        const now = new Date().toISOString().slice(0, 16);
+        document.getElementById('date').setAttribute('min', today);
+        document.getElementById('entry_time').setAttribute('min', now);
+        
+        document.getElementById('how_long').addEventListener('input', calculatePrice);
+        document.getElementById('booking-form').addEventListener('submit', submitBooking);
+    </script>
+</body>
+</html>

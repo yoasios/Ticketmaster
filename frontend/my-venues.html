@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My venues – Venue Booker</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="venues">
+  <header id="site-header" class="site-header"></header>
+  <main class="container">
+    <div class="page-head">
+      <h1>My venues</h1>
+      <button id="new-venue-btn" class="btn btn-primary" type="button">Add a venue</button>
+    </div>
+    <div id="page-alert" role="alert" aria-live="polite"></div>
+
+    <section id="form-section" class="card pad" aria-labelledby="form-title" hidden style="margin-bottom:20px">
+      <h2 id="form-title">Add a venue</h2>
+      <div id="form-alert" role="alert" aria-live="polite"></div>
+      <form id="venue-form">
+        <div class="form-grid">
+          <div class="field">
+            <label for="name">Name</label>
+            <input id="name" name="name" type="text" required>
+          </div>
+          <div class="field">
+            <label for="location">Location</label>
+            <input id="location" name="location" type="text" required>
+          </div>
+          <div class="field">
+            <label for="category">Category</label>
+            <input id="category" name="category" type="text" required>
+          </div>
+          <div class="field">
+            <label for="status">Status</label>
+            <select id="status" name="status" required>
+              <option value="active">active</option>
+              <option value="inactive">inactive</option>
+              <option value="booked">booked</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="price_per_hour">Price per hour</label>
+            <input id="price_per_hour" name="price_per_hour" type="number" min="0.01" step="any" required>
+          </div>
+          <div class="field">
+            <label for="max_capacity">Max capacity</label>
+            <input id="max_capacity" name="max_capacity" type="number" min="1" step="1" required>
+          </div>
+          <div class="field">
+            <label for="front_seats">Front seats</label>
+            <input id="front_seats" name="front_seats" type="number" min="0" step="1" required>
+          </div>
+          <div class="field">
+            <label for="middle_seats">Middle seats</label>
+            <input id="middle_seats" name="middle_seats" type="number" min="0" step="1" required>
+          </div>
+          <div class="field">
+            <label for="back_seats">Back seats</label>
+            <input id="back_seats" name="back_seats" type="number" min="0" step="1" required>
+          </div>
+          <div class="field wide">
+            <label for="description">Description</label>
+            <textarea id="description" name="description"></textarea>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button id="save-btn" class="btn btn-primary" type="submit">Add venue</button>
+          <button id="cancel-form" class="btn btn-outline" type="button">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="my-venue-list" class="list" aria-label="Your venues"></section>
+
+    <section id="bookings-section" class="card pad" aria-labelledby="bookings-title" hidden style="margin-top:20px">
+      <h2 id="bookings-title">Bookings</h2>
+      <div id="venue-bookings"></div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/owner.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

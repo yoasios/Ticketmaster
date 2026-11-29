@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browse venues – Venue Booker</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="home">
+  <header id="site-header" class="site-header"></header>
+  <main class="container">
+    <h1>Find a venue for your event</h1>
+    <p class="muted">Search by name, location, or description, then open a venue to book it.</p>
+
+    <form id="filters" class="filters" aria-label="Venue filters">
+      <div class="field">
+        <label for="q">Search</label>
+        <input id="q" name="q" type="search" placeholder="Name, location, or description">
+      </div>
+      <div class="field">
+        <label for="category">Category</label>
+        <input id="category" name="category" type="text" placeholder="Exact category">
+      </div>
+      <div class="field">
+        <label for="min_price">Min price / hr</label>
+        <input id="min_price" name="min_price" type="number" min="0" step="1">
+      </div>
+      <div class="field">
+        <label for="max_price">Max price / hr</label>
+        <input id="max_price" name="max_price" type="number" min="0" step="1">
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" type="submit">Search</button>
+        <button class="btn btn-outline" type="reset">Clear</button>
+      </div>
+    </form>
+
+    <div id="page-alert" role="alert" aria-live="polite"></div>
+    <section id="venue-grid" class="grid" aria-label="Venues"></section>
+
+    <div id="pager" class="pager" hidden>
+      <button id="prev" class="btn btn-outline" type="button">Previous</button>
+      <span id="pager-info" class="muted"></span>
+      <button id="next" class="btn btn-outline" type="button">Next</button>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/venues.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

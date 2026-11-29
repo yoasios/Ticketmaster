@@ -9,7 +9,23 @@ from backend.routes.protected import router as protected_router
 from backend.routes.logout import router as logout_router
 from backend.utility.database import Base, engine
 from backend.models.user_data import User
-from backend.models.events import Event
+from backend.models.venues_data import venues
+from backend.models.book_venue import book_venue
+from backend.routes.add_venues import router as add_venues_router
+from backend.routes.view_your_venues import router as view_your_venues_router
+from backend.routes.explore_venues import router as explore_venues_router
+from backend.routes.update_your_venues import router as update_your_venues_router
+from backend.routes.search_venues import router as search_venues_router
+from backend.routes.book_venue import router as book_venue_router
+from backend.routes.my_bookings import router as my_bookings_router
+from backend.routes.venue_bookings import router as venue_bookings_router
+from backend.routes.cancel_booking import router as cancel_booking_router
+from backend.routes.get_venue import router as get_venue_router
+from backend.redis.redis_client import cache
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 app = FastAPI()
 
@@ -29,8 +45,30 @@ app.include_router(signin_router)
 app.include_router(login_router)
 app.include_router(protected_router)
 app.include_router(logout_router)
+app.include_router(add_venues_router)
+app.include_router(view_your_venues_router)
+app.include_router(explore_venues_router)
+app.include_router(update_your_venues_router)
+app.include_router(search_venues_router)
+app.include_router(book_venue_router)
+app.include_router(my_bookings_router)
+app.include_router(venue_bookings_router)
+app.include_router(cancel_booking_router)
+app.include_router(get_venue_router)
 
-# Root route - redirect to signin or dashboard based on auth
+@app.on_event("startup")
+def startup_event():
+    """Initialize Redis cache on startup"""
+    cache.connect()
+    logger.info("Application startup complete")
+
+@app.on_event("shutdown")
+def shutdown_event():
+    """Close Redis connection on shutdown"""
+    cache.close()
+    logger.info("Application shutdown complete")
+
+# Root route - redirect to index (main entry point for browsing)
 @app.get("/")
 def root():
     return Response(
@@ -43,12 +81,12 @@ def root():
                     credentials: 'include'
                 });
                 if (response.ok) {
-                    window.location.href = '/static/dashboard.html';
+                    window.location.href = '/static/index.html';
                 } else {
-                    window.location.href = '/static/signin.html';
+                    window.location.href = '/static/login.html';
                 }
             } catch (error) {
-                window.location.href = '/static/signin.html';
+                window.location.href = '/static/login.html';
             }
         }
         checkAuth();

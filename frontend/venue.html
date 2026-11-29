@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Venue – Venue Booker</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="venue">
+  <header id="site-header" class="site-header"></header>
+  <main class="container">
+    <p><a href="index.html">Back to venues</a></p>
+    <div id="page-alert" role="alert" aria-live="polite"></div>
+
+    <div class="detail-layout">
+      <section id="venue-detail" class="card pad" aria-live="polite">
+        <p class="muted">Loading venue…</p>
+      </section>
+
+      <section class="card pad" aria-labelledby="book-title">
+        <h2 id="book-title">Book this venue</h2>
+        <p class="muted">New accounts can book once they are 5 days old. You can rebook the same venue after 6 days.</p>
+        <div id="booking-alert" role="alert" aria-live="polite"></div>
+        <form id="booking-form">
+          <fieldset id="booking-fields" disabled>
+            <div class="field">
+              <label for="name_event">Event name</label>
+              <input id="name_event" name="name_event" type="text" required>
+            </div>
+            <div class="field">
+              <label for="description">Description</label>
+              <textarea id="description" name="description"></textarea>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="date">Date</label>
+                <input id="date" name="date" type="date" required>
+              </div>
+              <div class="field">
+                <label for="entry_time">Entry time</label>
+                <input id="entry_time" name="entry_time" type="time" required>
+              </div>
+              <div class="field">
+                <label for="how_long">Duration (hours)</label>
+                <input id="how_long" name="how_long" type="number" min="1" step="1" required>
+              </div>
+              <div class="field">
+                <label for="how_many_people">Guests <small>(optional)</small></label>
+                <input id="how_many_people" name="how_many_people" type="number" min="1" step="1">
+              </div>
+            </div>
+            <p id="estimate" class="muted" aria-live="polite"></p>
+            <button id="book-btn" class="btn btn-primary" type="submit">Book venue</button>
+          </fieldset>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/venues.js"></script>
+  <script src="js/bookings.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

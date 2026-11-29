@@ -1,12 +1,8 @@
-from fastapi import APIRouter, Request, HTTPException
-from backend.auth.auth import decode_token
+from fastapi import APIRouter, Depends
+from backend.auth.auth import get_authenticated_user
 
 router = APIRouter()
 
 @router.get("/protected")
-def protected_route(request: Request):
-    try:
-        user_id = decode_token(request)
-        return {"user_id": user_id, "message": "Access granted"}
-    except HTTPException:
-        raise
+def protected_route(user_id: int = Depends(get_authenticated_user)):
+    return {"user_id": user_id, "message": "Access granted"}
