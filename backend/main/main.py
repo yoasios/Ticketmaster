@@ -1,6 +1,8 @@
 from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
 import os
 from backend.routes.health_check import router as health_check_router
 from backend.routes.signin import router as signin_router
@@ -22,12 +24,29 @@ from backend.routes.venue_bookings import router as venue_bookings_router
 from backend.routes.cancel_booking import router as cancel_booking_router
 from backend.routes.get_venue import router as get_venue_router
 from backend.redis.redis_client import cache
+from backend.utility.logging_config import setup_logging
+from backend.utility.config import validate_startup
+from backend.middleware.error_handler import (
+    global_exception_handler,
+    validation_exception_handler,
+    http_exception_handler
+)
+from backend.middleware.request_logging import RequestLoggingMiddleware
+from backend.middleware.shutdown import lifespan
 import logging
 
-logging.basicConfig(level=logging.INFO)
+# Setup production logging first
+setup_logging()
 logger = logging.getLogger(__name__)
 
-app = FastAPI()
+# Validate configuration at startup
+validate_startup()
+
+# Create FastAPI app with lifespan manager
+app = FastAPI(lifespan=lifespan)
+
+# Add request logging middleware (first to capture all requests)
+app.add_middleware(RequestLoggingMiddleware)
 
 # CORS middleware
 app.add_middleware(
@@ -38,8 +57,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Register global exception handlers
+app.add_exception_handler(Exception, global_exception_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
+app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+
+# Create database tables
 Base.metadata.create_all(bind=engine)
 
+# Include all routers
 app.include_router(health_check_router)
 app.include_router(signin_router)
 app.include_router(login_router)
@@ -55,18 +81,6 @@ app.include_router(my_bookings_router)
 app.include_router(venue_bookings_router)
 app.include_router(cancel_booking_router)
 app.include_router(get_venue_router)
-
-@app.on_event("startup")
-def startup_event():
-    """Initialize Redis cache on startup"""
-    cache.connect()
-    logger.info("Application startup complete")
-
-@app.on_event("shutdown")
-def shutdown_event():
-    """Close Redis connection on shutdown"""
-    cache.close()
-    logger.info("Application shutdown complete")
 
 # Root route - redirect to index (main entry point for browsing)
 @app.get("/")
