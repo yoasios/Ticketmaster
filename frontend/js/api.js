@@ -85,8 +85,24 @@ const Api = {
   myBookings: () => request("/my_bookings"),
   cancelBooking: id => request(`/cancel_booking/${encodeURIComponent(id)}`, { method: "PUT" }),
 
+  exploreEvents: () => request("/explore_events"),
+  exploreUpcomingEvents: () => request("/explore_events/upcoming"),
+  explorePastEvents: () => request("/explore_events/past"),
+
   viewMyVenues: () => request("/view_your_venues"),
   addVenue: payload => request("/add_venues", { method: "POST", body: payload }),
   updateVenue: (id, payload) => request(`/update_your_venues/${encodeURIComponent(id)}`, { method: "PUT", body: payload }),
-  venueBookings: id => request(`/venue_bookings/${encodeURIComponent(id)}`)
+  venueBookings: id => request(`/venue_bookings/${encodeURIComponent(id)}`),
+  getVenue: id => request(`/venue/${encodeURIComponent(id)}`),
+
+  // Seat booking endpoints
+  bookSeat: payload => request("/book_seat", { method: "POST", body: payload }),
+  mySeatBookings: () => request("/my_seat_bookings"),
+  eventSeats: id => request(`/event_seats/${encodeURIComponent(id)}`),
+  cancelSeatBooking: id => request(`/cancel_seat_booking/${encodeURIComponent(id)}`, { method: "PUT" }),
+  replaceSeat: (participant_id, payload) => request(`/replace_seat/${encodeURIComponent(participant_id)}`, { method: "PUT", body: payload }),
+
+  // Event/Booking endpoints
+  updateEvent: (id, payload) => request(`/update_event/${encodeURIComponent(id)}`, { method: "PUT", body: payload }),
+  cancelEvent: id => request(`/cancel_booking/${encodeURIComponent(id)}`, { method: "PUT" })
 };

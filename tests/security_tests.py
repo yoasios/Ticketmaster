@@ -168,7 +168,6 @@ class SecurityTest:
         # Create token with past expiration
         expired_payload = {
             "user_id": 1,
-            "role": "user",
             "exp": int(time.time()) - 3600  # Expired 1 hour ago
         }
         
@@ -261,8 +260,7 @@ class SecurityTest:
                     "date": "2026-12-01",
                     "name_event": "Test",
                     "description": "Test",
-                    "entry_time": "2026-12-01 09:00:00",
-                    "per_seat_price": 10
+                    "entry_time": "2026-12-01 09:00:00"
                 }
             )
 
@@ -311,8 +309,7 @@ class SecurityTest:
             "date": future_date,
             "name_event": "Test Event",
             "description": "Test",
-            "entry_time": future_datetime,
-            "per_seat_price": 10
+            "entry_time": future_datetime
         }
 
         await user_b.client.post(f"{config.base_url}/book_venue", json=booking_data)
@@ -373,8 +370,7 @@ class SecurityTest:
             "date": future_date,
             "name_event": "Test Event",
             "description": "Test",
-            "entry_time": future_datetime,
-            "per_seat_price": 10
+            "entry_time": future_datetime
         }
 
         booking_response = await user_b.client.post(f"{config.base_url}/book_venue", json=booking_data)

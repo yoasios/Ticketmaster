@@ -2,15 +2,14 @@ import jwt
 from fastapi import Response, Request, HTTPException, Depends
 from sqlalchemy.orm import Session
 import os
-from dotenv import load_dotenv
+import secrets
 import time
 from backend.utility.database import get_db
 from backend.models.user_data import User
 
-load_dotenv()
-
 exp = 3600
-secret_key = os.getenv("SECRET_KEY", "your-secret-key")
+# Use environment variable or generate a secure random key
+secret_key = os.getenv("SECRET_KEY") or secrets.token_urlsafe(32)
 cookie_name = os.getenv("COOKIE_NAME", "auth_token")
 
 def encode_token(payload: dict):
@@ -23,8 +22,8 @@ def set_cookie(response: Response, payload: dict):
     value=encode_token(payload),
     max_age=exp,
     httponly=True,
-    secure=False,  # Set to False for HTTP (development), True for HTTPS (production)
-    samesite="lax",
+    secure=True,  # Always use secure cookies (HTTPS only)
+    samesite="strict",  # Strict same-site to prevent CSRF
 )
 
 def decode_token(request: Request):

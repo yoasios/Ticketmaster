@@ -17,7 +17,7 @@ class venues(Base):
     category = Column(String, nullable=True)
     status = Column(String, default="active")  # active, inactive, booked
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("user.id"), nullable=False)
     max_capacity = Column(Integer, nullable=False)
     front_seats = Column(Integer, nullable=True)
     middle_seats = Column(Integer, nullable=True)

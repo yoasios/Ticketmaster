@@ -95,10 +95,92 @@ function venueCard(v) {
       h("p", { class: "desc" }, v.description || ""),
       h("div", { class: "card-foot" },
         h("strong", {}, `${formatMoney(v.price_per_hour)} / hr`),
-        h("span", { class: "muted" }, `Up to ${v.max_capacity} guests`))));
+        h("span", { class: "muted" }, `Up to ${v.max_capacity} guests`),
+        h("a", { class: "btn btn-outline btn-sm", href: `venue-detail.html?venue_id=${encodeURIComponent(v.venue_id)}` }, "View details"))));
 }
 
-/* ---------- Venue detail ---------- */
+/* ---------- Venue detail page ---------- */
+
+async function initVenueDetailPage() {
+  renderNav("home");
+  const urlParams = new URLSearchParams(location.search);
+  const venueId = urlParams.get("venue_id");
+  if (!venueId) {
+    notify($("#page-alert"), "error", "No venue ID provided.");
+    return;
+  }
+  loadVenueDetail(venueId);
+}
+
+async function loadVenueDetail(venueId) {
+  const detailSection = $("#venue-detail");
+  const box = $("#page-alert");
+  detailSection.replaceChildren(h("p", { class: "muted" }, "Loading venue…"));
+
+  try {
+    const venue = await Api.getVenue(venueId);
+    renderVenueDetailNew(venue);
+    loadVenueBookings(venueId);
+  } catch (err) {
+    detailSection.replaceChildren();
+    notify(box, "error", err.message);
+  }
+}
+
+function renderVenueDetailNew(venue) {
+  const meta = (label, value) => h("div", {}, h("dt", {}, label), h("dd", {}, value === null || value === undefined || value === "" ? "—" : String(value)));
+
+  const detailSection = $("#venue-detail");
+  detailSection.replaceChildren(
+    h("h2", {}, venue.name),
+    h("p", { class: "muted" }, venue.description || "No description"),
+    h("dl", { class: "meta" },
+      meta("Location", venue.location),
+      meta("Category", venue.category),
+      meta("Status", venue.status),
+      meta("Price per hour", formatMoney(venue.price_per_hour)),
+      meta("Max capacity", venue.max_capacity),
+      meta("Front seats", venue.front_seats),
+      meta("Middle seats", venue.middle_seats),
+      meta("Back seats", venue.back_seats),
+      meta("Created at", formatDateTime(venue.created_at))
+    )
+  );
+}
+
+async function loadVenueBookings(venueId) {
+  const bookingsSection = $("#venue-bookings");
+  const bookingsList = $("#bookings-list");
+
+  try {
+    const data = await Api.venueBookings(venueId);
+    const bookings = Array.isArray(data) ? data : [];
+
+    if (!bookings.length) {
+      bookingsSection.hidden = true;
+      return;
+    }
+
+    bookingsSection.hidden = false;
+    bookingsList.replaceChildren(...bookings.map(booking => {
+      return h("div", { class: "item" },
+        h("div", { class: "item-head" },
+          h("div", {}, h("h3", {}, booking.event_name || "Untitled event"), h("p", { class: "muted" }, formatDate(booking.date))),
+          h("span", { class: `badge status-${booking.status}` }, booking.status)),
+        h("p", {}, booking.description || ""),
+        h("dl", { class: "meta" },
+          h("div", {}, h("dt", {}, "Date"), h("dd", {}, formatDate(booking.date))),
+          h("div", {}, h("dt", {}, "Entry time"), h("dd", {}, formatTime(booking.entry_time))),
+          h("div", {}, h("dt", {}, "Duration"), h("dd", {}, `${booking.duration_hours} h`)),
+          h("div", {}, h("dt", {}, "Total price"), h("dd", {}, formatMoney(booking.total_price)))
+      );
+    }));
+  } catch (err) {
+    console.error("Failed to load venue bookings:", err);
+  }
+}
+
+/* ---------- Venue page (booking form) ---------- */
 
 async function initVenuePage() {
   renderNav("home");
@@ -117,6 +199,11 @@ async function initVenuePage() {
     document.title = `${venue.name} – Venue Booker`;
     renderVenueDetail(venue);
     mountBookingForm(venue);
+    // Set venue detail link
+    const detailLink = $("#view-detail-link");
+    if (detailLink) {
+      detailLink.href = `venue-detail.html?venue_id=${id}`;
+    }
   } catch (err) {
     $("#venue-detail").replaceChildren();
     notify(box, "error", err.message);

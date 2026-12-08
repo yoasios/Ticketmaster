@@ -5,6 +5,7 @@ from backend.utility.database import get_db
 from backend.models.venues_data import venues as VenuesModel
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
+from backend.security.input_sanitizer import sanitizer
 import json
 import logging
 
@@ -28,6 +29,13 @@ def search_venues(
     - Uses Redis cache for search results (2 min TTL for searches)
     - Falls back to database if cache fails
     """
+    # Sanitize search query
+    try:
+        q = sanitizer.sanitize_string(q)
+        if category:
+            category = sanitizer.sanitize_string(category)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     
     # Create cache key from search parameters
     cache_key_parts = ["venues", "search", q.lower()]

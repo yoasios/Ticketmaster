@@ -33,8 +33,17 @@ def update_your_venues(venue_id: int, venue_update: VenueUpdate, db: Session = D
     if venue_update.category is not None:
         venue.category = venue_update.category
     if venue_update.status is not None:
-        if venue_update.status not in ["active", "inactive", "booked"]:
-            raise HTTPException(status_code=400, detail="Status must be 'active', 'inactive', or 'booked'")
+        # Only allow 'active' or 'inactive' - 'booked' is managed by the booking system
+        if venue_update.status not in ["active", "inactive"]:
+            raise HTTPException(status_code=400, detail="Status must be 'active' or 'inactive'. 'booked' status is managed automatically by the booking system.")
+
+        # If trying to set to 'active', check if venue is currently booked in Redis
+        if venue_update.status == "active" and cache.is_venue_booked(venue_id):
+            raise HTTPException(
+                status_code=409,
+                detail="Cannot set venue to 'active' while it is currently booked. Wait for the booking to expire or cancel the booking first."
+            )
+
         venue.status = venue_update.status
     if venue_update.max_capacity is not None:
         if venue_update.max_capacity <= 0:

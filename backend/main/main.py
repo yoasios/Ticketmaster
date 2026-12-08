@@ -1,8 +1,8 @@
 from fastapi import FastAPI, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.exceptions import RequestValidationError
-from starlette.exceptions import HTTPException as StarletteHTTPException
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
 import os
 from backend.routes.health_check import router as health_check_router
 from backend.routes.signin import router as signin_router
@@ -13,6 +13,7 @@ from backend.utility.database import Base, engine
 from backend.models.user_data import User
 from backend.models.venues_data import venues
 from backend.models.book_venue import book_venue
+from backend.models.participate_in_event import SeatBooking
 from backend.routes.add_venues import router as add_venues_router
 from backend.routes.view_your_venues import router as view_your_venues_router
 from backend.routes.explore_venues import router as explore_venues_router
@@ -23,49 +24,48 @@ from backend.routes.my_bookings import router as my_bookings_router
 from backend.routes.venue_bookings import router as venue_bookings_router
 from backend.routes.cancel_booking import router as cancel_booking_router
 from backend.routes.get_venue import router as get_venue_router
+from backend.routes.explore_events import router as explore_events_router
+from backend.routes.refresh_db import router as refresh_db_router
+from backend.routes.book_seat import router as book_seat_router
+from backend.routes.get_event_seats import router as get_event_seats_router
+from backend.routes.get_my_seat_bookings import router as get_my_seat_bookings_router
+from backend.routes.cancel_seat_booking import router as cancel_seat_booking_router
+from backend.routes.update_event import router as update_event_router
+from backend.routes.replace_seat import router as replace_seat_router
 from backend.redis.redis_client import cache
-from backend.utility.logging_config import setup_logging
-from backend.utility.config import validate_startup
-from backend.middleware.error_handler import (
-    global_exception_handler,
-    validation_exception_handler,
-    http_exception_handler
-)
-from backend.middleware.request_logging import RequestLoggingMiddleware
-from backend.middleware.shutdown import lifespan
 import logging
 
-# Setup production logging first
-setup_logging()
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Validate configuration at startup
-validate_startup()
+app = FastAPI()
 
-# Create FastAPI app with lifespan manager
-app = FastAPI(lifespan=lifespan)
+# Security headers middleware
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none';"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        return response
 
-# Add request logging middleware (first to capture all requests)
-app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
-# CORS middleware
+# CORS middleware - restrict to localhost only for development
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://127.0.0.1:8000", "http://localhost:8000"],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
+    allow_headers=["Content-Type"],
 )
 
-# Register global exception handlers
-app.add_exception_handler(Exception, global_exception_handler)
-app.add_exception_handler(RequestValidationError, validation_exception_handler)
-app.add_exception_handler(StarletteHTTPException, http_exception_handler)
-
-# Create database tables
 Base.metadata.create_all(bind=engine)
 
-# Include all routers
 app.include_router(health_check_router)
 app.include_router(signin_router)
 app.include_router(login_router)
@@ -81,6 +81,26 @@ app.include_router(my_bookings_router)
 app.include_router(venue_bookings_router)
 app.include_router(cancel_booking_router)
 app.include_router(get_venue_router)
+app.include_router(explore_events_router)
+app.include_router(refresh_db_router)
+app.include_router(book_seat_router)
+app.include_router(get_event_seats_router)
+app.include_router(get_my_seat_bookings_router)
+app.include_router(cancel_seat_booking_router)
+app.include_router(update_event_router)
+app.include_router(replace_seat_router)
+
+@app.on_event("startup")
+def startup_event():
+    """Initialize Redis cache on startup"""
+    cache.connect()
+    logger.info("Application startup complete")
+
+@app.on_event("shutdown")
+def shutdown_event():
+    """Close Redis connection on shutdown"""
+    cache.close()
+    logger.info("Application shutdown complete")
 
 # Root route - redirect to index (main entry point for browsing)
 @app.get("/")

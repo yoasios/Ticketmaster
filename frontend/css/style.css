@@ -82,6 +82,14 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .status-active, .status-confirmed { background: #dcf3e5; color: var(--ok); }
 .status-inactive, .status-cancelled { background: #f6dede; color: var(--err); }
 .status-booked { background: #fdecc8; color: #7a5200; }
+.status-upcoming { background: #d1e5f8; color: #0d4a8a; }
+.status-past { background: #e9ecef; color: #5d6573; }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 2px solid var(--line); }
+.tab { background: none; border: none; border-bottom: 2px solid transparent; padding: 10px 16px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; border-radius: 6px 6px 0 0; margin-bottom: -2px; }
+.tab:hover { color: var(--ink); background: rgba(0,0,0,.04); }
+.tab.active { color: var(--info); border-bottom-color: var(--info); background: rgba(31, 95, 110, .08); }
 
 .detail-layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; align-items: start; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 16px 0 0; }
@@ -117,3 +125,81 @@ th { background: var(--bg); }
   .detail-layout { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Seat Map */
+.seat-map {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(45px, 1fr));
+  gap: 8px;
+  padding: 20px 0;
+  min-height: 200px;
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .seat-map {
+    grid-template-columns: repeat(auto-fill, minmax(35px, 1fr));
+    gap: 4px;
+  }
+}
+
+.seat {
+  aspect-ratio: 1;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  user-select: none;
+}
+
+.seat.available {
+  background: #e5f5ec;
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.seat.available:hover {
+  background: #d1e8dd;
+  transform: scale(1.05);
+}
+
+.seat.booked {
+  background: #fdeceb;
+  border-color: var(--err);
+  color: var(--err);
+  cursor: not-allowed;
+}
+
+.seat.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  transform: scale(1.1);
+  box-shadow: 0 0 0 3px rgba(232, 163, 23, 0.3);
+}
+
+.seat-legend {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.seat-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.seat-legend-sample {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 2px solid;
+}

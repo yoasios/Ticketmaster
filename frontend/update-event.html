@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Update event – Venue Booker</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="update-event">
+  <header id="site-header" class="site-header"></header>
+  <main class="container">
+    <p><a href="my-bookings.html">Back to my bookings</a></p>
+    <div class="page-head"><h1>Update event</h1></div>
+    <div id="page-alert" role="alert" aria-live="polite"></div>
+
+    <section class="card pad" aria-labelledby="update-title">
+      <h2 id="update-title">Update event details</h2>
+      <p class="muted">You can update the event name, description, and attendee limit. Date and time cannot be changed once booked.</p>
+      <div id="update-alert" role="alert" aria-live="polite"></div>
+      <form id="update-form">
+        <fieldset id="update-fields" disabled>
+          <div class="field">
+            <label for="name_event">Event name</label>
+            <input id="name_event" name="name_event" type="text" required>
+          </div>
+          <div class="field">
+            <label for="description">Description</label>
+            <textarea id="description" name="description"></textarea>
+          </div>
+          <div class="field">
+            <label for="how_many_people">Attendee limit <small>(optional)</small></label>
+            <input id="how_many_people" name="how_many_people" type="number" min="1" step="1">
+            <p class="muted">Maximum number of attendees including seat bookings</p>
+          </div>
+          <button id="update-btn" class="btn btn-primary" type="submit">Update event</button>
+        </fieldset>
+      </form>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/bookings.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -19,12 +19,23 @@ def set_user_account_age(email: str, days_old: int = 10):
     engine = create_engine(DATABASE_URL)
     
     with engine.connect() as conn:
-        # Calculate old timestamp
+        # Check if user exists first
+        user_check = conn.execute(
+            text("SELECT id FROM user WHERE email = :email"),
+            {"email": email}
+        ).fetchone()
+        
+        if not user_check:
+            # User doesn't exist, skip
+            return
+        
+        # Calculate old timestamp with timezone awareness (UTC)
         old_timestamp = datetime.now() - timedelta(days=days_old)
         
-        # Update the user's created_at
+        # Update the user's created_at - store as naive datetime (SQLite default)
+        # The booking code will handle timezone conversion
         conn.execute(
-            text("UPDATE users SET created_at = :old_timestamp WHERE email = :email"),
+            text("UPDATE user SET created_at = :old_timestamp WHERE email = :email"),
             {"old_timestamp": old_timestamp, "email": email}
         )
         conn.commit()

@@ -20,6 +20,12 @@ function mountBookingForm(venue) {
   form.elements.date.min = iso;
   if (venue.max_capacity) form.elements.how_many_people.max = venue.max_capacity;
 
+  // Show section pricing only for venues with 55+ capacity
+  const sectionPricing = $("#section-pricing");
+  if (venue.max_capacity && venue.max_capacity >= 55) {
+    sectionPricing.hidden = false;
+  }
+
   const updateEstimate = () => {
     const hours = Number(form.elements.how_long.value);
     estimate.textContent = hours > 0
@@ -42,6 +48,13 @@ function mountBookingForm(venue) {
       how_long: Number(f.how_long.value)
     };
     if (f.how_many_people.value !== "") payload.how_many_people = Number(f.how_many_people.value);
+
+    // Add section pricing if venue has 55+ capacity and values are provided
+    if (venue.max_capacity && venue.max_capacity >= 55) {
+      if (f.front_seat_price.value !== "") payload.front_seat_price = Number(f.front_seat_price.value);
+      if (f.middle_seat_price.value !== "") payload.middle_seat_price = Number(f.middle_seat_price.value);
+      if (f.back_seat_price.value !== "") payload.back_seat_price = Number(f.back_seat_price.value);
+    }
 
     box.replaceChildren();
     setBusy(btn, true, "Booking…");
@@ -97,9 +110,14 @@ function bookingItem(b) {
   const actions = h("div", { class: "row-actions" });
 
   if (b.status === "confirmed") {
+    // Update event button
+    const update = h("a", { class: "btn btn-outline btn-sm", href: `update-event.html?booking_id=${b.booking_id}` }, "Update event");
+    actions.append(update);
+
+    // Cancel booking button
     const cancel = h("button", { class: "btn btn-danger btn-sm", type: "button" }, "Cancel booking");
     cancel.addEventListener("click", async () => {
-      if (!window.confirm(`Cancel booking #${b.booking_id}?`)) return;
+      if (!window.confirm(`Cancel booking #${b.booking_id}? This will also cancel all seat bookings for this event.`)) return;
       setBusy(cancel, true, "Cancelling…");
       try {
         const res = await Api.cancelBooking(b.booking_id);
@@ -111,6 +129,14 @@ function bookingItem(b) {
       }
     });
     actions.append(cancel);
+
+    // Add "View seats" button if venue has seat capacity (55+)
+    if (b.venue_max_capacity && b.venue_max_capacity >= 55) {
+      const viewSeats = h("a", { class: "btn btn-outline btn-sm", href: `event-seats.html?booking_id=${b.booking_id}` }, "View seats");
+      actions.append(viewSeats);
+      const bookSeats = h("a", { class: "btn btn-primary btn-sm", href: `book-seats.html?booking_id=${b.booking_id}` }, "Book seats");
+      actions.append(bookSeats);
+    }
   }
 
   return h("article", { class: "card item" },
@@ -127,4 +153,82 @@ function bookingItem(b) {
       meta("Total", formatMoney(b.total_price)),
       meta("Booking ID", b.booking_id)),
     actions);
+}
+
+/* ---------- Update event page ---------- */
+
+async function initUpdateEventPage() {
+  renderNav("bookings");
+  if (!(await Auth.requireLogin())) return;
+
+  const bookingId = new URLSearchParams(location.search).get("booking_id");
+  if (!bookingId) {
+    notify($("#page-alert"), "error", "No booking ID provided.");
+    return;
+  }
+
+  loadUpdateEventForm(bookingId);
+}
+
+async function loadUpdateEventForm(bookingId) {
+  const form = $("#update-form");
+  const fields = $("#update-fields");
+  const box = $("#update-alert");
+  const btn = $("#update-btn");
+
+  box.replaceChildren(h("p", { class: "muted" }, "Loading event details…"));
+
+  try {
+    const data = await Api.myBookings();
+    const bookings = Array.isArray(data && data.bookings) ? [...data.bookings] : [];
+    const booking = bookings.find(b => b.booking_id === Number(bookingId));
+
+    if (!booking) {
+      box.replaceChildren();
+      notify($("#page-alert"), "error", "Booking not found.");
+      return;
+    }
+
+    if (booking.status !== "confirmed") {
+      box.replaceChildren();
+      notify($("#page-alert"), "error", `Cannot update event with status '${booking.status}'. Only confirmed events can be updated.`);
+      return;
+    }
+
+    // Pre-fill form
+    form.elements.name_event.value = booking.event_name || "";
+    form.elements.description.value = booking.description || "";
+    form.elements.how_many_people.value = booking.how_many_people || "";
+
+    box.replaceChildren();
+    fields.disabled = false;
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!form.reportValidity()) return;
+
+      const f = form.elements;
+      const payload = {
+        name_event: f.name_event.value.trim(),
+        description: f.description.value.trim()
+      };
+      if (f.how_many_people.value !== "") payload.how_many_people = Number(f.how_many_people.value);
+
+      box.replaceChildren();
+      setBusy(btn, true, "Updating event…");
+      try {
+        const res = await Api.updateEvent(bookingId, payload);
+        box.replaceChildren(h("div", { class: "alert success" },
+          h("strong", {}, res.message || "Event updated."),
+          h("a", { href: "my-bookings.html" }, "View my bookings")));
+        fields.disabled = true;
+      } catch (err) {
+        notify(box, "error", err.message);
+        setBusy(btn, false);
+      }
+    });
+  } catch (err) {
+    box.replaceChildren();
+    notify($("#page-alert"), "error", err.message);
+  }
 }

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book seats – Venue Booker</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="book-seats">
+  <header id="site-header" class="site-header"></header>
+  <main class="container">
+    <p><a href="my-bookings.html">Back to my bookings</a></p>
+    <div class="page-head"><h1>Book seats</h1></div>
+    <div id="page-alert" role="alert" aria-live="polite"></div>
+
+    <section id="event-info" class="card pad" aria-live="polite">
+      <p class="muted">Loading event information…</p>
+    </section>
+
+    <section class="card pad" aria-labelledby="book-title">
+      <h2 id="book-title">Book a seat</h2>
+      <p class="muted">Click on an available seat to book it. Green = available, Red = booked.</p>
+      <div id="booking-alert" role="alert" aria-live="polite"></div>
+
+      <div class="tabs" role="tablist" id="section-tabs">
+        <button class="tab active" data-section="front" role="tab" aria-selected="true">Front</button>
+        <button class="tab" data-section="middle" role="tab" aria-selected="false">Middle</button>
+        <button class="tab" data-section="back" role="tab" aria-selected="false">Back</button>
+      </div>
+
+      <div id="seat-map" class="seat-map" aria-label="Seat map"></div>
+      <p id="selected-seat-info" class="muted"></p>
+      <button id="book-btn" class="btn btn-primary" type="button" disabled>Book seat</button>
+    </section>
+
+    <section id="existing-seats" class="card pad" aria-labelledby="existing-title" hidden style="margin-top:20px">
+      <h2 id="existing-title">Already booked seats</h2>
+      <div id="seats-list"></div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/seats.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

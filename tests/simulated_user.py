@@ -18,20 +18,19 @@ class SimulatedUser:
     username: str
     email: str
     password: str
-    role: str = "user"
-    
+
     # Authentication state
     auth_token: Optional[str] = None
-    
+
     # Created resources
     venue_ids: List[int] = field(default_factory=list)
-    
+
     # Statistics
     requests_sent: int = 0
     requests_succeeded: int = 0
     requests_failed: int = 0
     errors: List[Dict] = field(default_factory=list)
-    
+
     # HTTP client
     client: Optional[httpx.AsyncClient] = None
     
@@ -66,7 +65,6 @@ class SimulatedUser:
         return {
             "user_id": self.user_id,
             "username": self.username,
-            "role": self.role,
             "requests_sent": self.requests_sent,
             "requests_succeeded": self.requests_succeeded,
             "requests_failed": self.requests_failed,
@@ -95,21 +93,20 @@ class UserFactory:
         return ''.join(random.choices(string.ascii_letters + string.digits, k=12))
     
     @classmethod
-    def create_user(cls, user_id: str, role: str = "user") -> SimulatedUser:
+    def create_user(cls, user_id: str) -> SimulatedUser:
         """Create a new simulated user"""
         username = cls.generate_username()
         email = cls.generate_email(username)
         password = cls.generate_password()
-        
+
         return SimulatedUser(
             user_id=user_id,
             username=username,
             email=email,
-            password=password,
-            role=role
+            password=password
         )
-    
+
     @classmethod
-    def create_users(cls, count: int, role: str = "user") -> List[SimulatedUser]:
+    def create_users(cls, count: int) -> List[SimulatedUser]:
         """Create multiple simulated users"""
-        return [cls.create_user(f"user_{i}", role) for i in range(count)]
+        return [cls.create_user(f"user_{i}") for i in range(count)]

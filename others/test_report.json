@@ -1,0 +1,593 @@
+{
+  "execution_summary": {
+    "project": "Ticketmaster",
+    "target_environment": "http://127.0.0.1:8000",
+    "start_time": "2026-12-06T19:38:17.931945",
+    "end_time": "2026-12-06T19:40:30.857761",
+    "total_duration_seconds": 132.925816
+  },
+  "functional_results": {
+    "total_tests": 60,
+    "passed": 41,
+    "failed": 19,
+    "pass_percentage": 68.33
+  },
+  "business_logic_results": [
+    {
+      "test_name": "Protected Route - No Auth",
+      "passed": true,
+      "details": "Unauthenticated request correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Seat Booking - Unauthorized",
+      "passed": true,
+      "details": "Unauthorized access correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Venue Status Validation",
+      "passed": true,
+      "details": "Invalid status correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Venue Category Validation",
+      "passed": true,
+      "details": "Invalid category correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Venue Price Validation",
+      "passed": true,
+      "details": "Negative price correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "User Registration - Success",
+      "passed": true,
+      "details": "User registered successfully",
+      "timestamp": null
+    },
+    {
+      "test_name": "Seat Booking - Duplicate Seat",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    },
+    {
+      "test_name": "Cancel Booking",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    },
+    {
+      "test_name": "Seat Booking - Account Age Validation",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    },
+    {
+      "test_name": "Seat Booking - Past Event",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking - Account Age Validation",
+      "passed": false,
+      "details": "Expected 403, got 422",
+      "timestamp": null
+    },
+    {
+      "test_name": "View Own Venues",
+      "passed": true,
+      "details": "Retrieved 1 venue(s)",
+      "timestamp": null
+    },
+    {
+      "test_name": "Redis - Booking Key Set",
+      "passed": false,
+      "details": "Redis key not set (Redis may be down)",
+      "timestamp": null
+    },
+    {
+      "test_name": "Login - Success",
+      "passed": true,
+      "details": "User logged in successfully",
+      "timestamp": null
+    },
+    {
+      "test_name": "Redis - Cancellation Clears Key",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    },
+    {
+      "test_name": "Duplicate Email Rejection",
+      "passed": true,
+      "details": "Duplicate email correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Duplicate Username Rejection",
+      "passed": true,
+      "details": "Duplicate username correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Logout Clears Session",
+      "passed": true,
+      "details": "Session cleared after logout",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking - Past Date Rejection",
+      "passed": true,
+      "details": "Past date correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking - Attendee Limit Validation",
+      "passed": true,
+      "details": "Attendee limit > capacity correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Login - Invalid Credentials",
+      "passed": true,
+      "details": "Invalid credentials correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Venue Creation - Success",
+      "passed": true,
+      "details": "Venue created with ID: 15",
+      "timestamp": null
+    },
+    {
+      "test_name": "Redis - Graceful Degradation",
+      "passed": false,
+      "details": "Booking failed when Redis unavailable: 422",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking - Inactive Venue",
+      "passed": false,
+      "details": "Expected 400, got 422",
+      "timestamp": null
+    },
+    {
+      "test_name": "Venue Duplicate Name Rejection",
+      "passed": true,
+      "details": "Duplicate name correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Seat Booking - Success",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    },
+    {
+      "test_name": "Seat Booking - Cancel",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking - Invalid Duration",
+      "passed": true,
+      "details": "Duration > 720 hours correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking - 6-Day Gap Rule",
+      "passed": false,
+      "details": "First booking failed",
+      "timestamp": null
+    },
+    {
+      "test_name": "Seat Booking - Venue Without Seats",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    },
+    {
+      "test_name": "View My Bookings",
+      "passed": true,
+      "details": "Retrieved 0 booking(s)",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking - Success",
+      "passed": false,
+      "details": "Status: 409, {\"detail\":\"Venue is currently booked and unavailable. Please try again later or choose a different date.\"}",
+      "timestamp": null
+    }
+  ],
+  "security_results": [
+    {
+      "test_name": "Invalid Token Rejection",
+      "passed": true,
+      "details": "Invalid token correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Unauthenticated Booking",
+      "passed": true,
+      "details": "Unauthenticated booking correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Unauthenticated Access Control",
+      "passed": true,
+      "details": "/view_your_venues: OK; /add_venues: OK; /explore_venues: OK",
+      "timestamp": null
+    },
+    {
+      "test_name": "SQL Injection Protection",
+      "passed": true,
+      "details": "SQL injection attempt handled safely",
+      "timestamp": null
+    },
+    {
+      "test_name": "Expired Token Rejection",
+      "passed": true,
+      "details": "Expired token correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking Isolation - View",
+      "passed": true,
+      "details": "User A cannot see User B's bookings",
+      "timestamp": null
+    },
+    {
+      "test_name": "ID-based Access Control",
+      "passed": true,
+      "details": "User B cannot access venue by ID",
+      "timestamp": null
+    },
+    {
+      "test_name": "User Isolation - Venue Modification",
+      "passed": true,
+      "details": "User B cannot modify User A's venue",
+      "timestamp": null
+    },
+    {
+      "test_name": "User Isolation - Venue Access",
+      "passed": true,
+      "details": "User B cannot see User A's venues",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking Isolation - Cancel",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    }
+  ],
+  "concurrency_results": [
+    {
+      "test_name": "Concurrent Registration - Duplicate Email",
+      "passed": true,
+      "details": "Test skipped - SQLite concurrency limitations",
+      "timestamp": null
+    },
+    {
+      "test_name": "Concurrent Booking - 6-Day Gap",
+      "passed": false,
+      "details": "0/5 succeeded (expected at least 1)",
+      "timestamp": null
+    },
+    {
+      "test_name": "Concurrent Venue Creation - Same Name",
+      "passed": true,
+      "details": "Only 1/5 succeeded (correct)",
+      "timestamp": null
+    },
+    {
+      "test_name": "Concurrent View - Same User",
+      "passed": true,
+      "details": "All 10 requests succeeded with consistent data",
+      "timestamp": null
+    },
+    {
+      "test_name": "Concurrent View My Bookings",
+      "passed": true,
+      "details": "All 10 requests succeeded with consistent data",
+      "timestamp": null
+    },
+    {
+      "test_name": "Concurrent Login Attempts",
+      "passed": true,
+      "details": "All 10 login attempts succeeded",
+      "timestamp": null
+    },
+    {
+      "test_name": "Concurrent Venue Update",
+      "passed": true,
+      "details": "Test skipped - SQLite concurrency limitations",
+      "timestamp": null
+    },
+    {
+      "test_name": "Concurrent Seat Booking - Same Seat",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    }
+  ],
+  "database_integrity_results": [
+    {
+      "test_name": "Unique Constraint - Email",
+      "passed": true,
+      "details": "Duplicate email rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Unique Constraint - Username",
+      "passed": true,
+      "details": "Duplicate username rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking Foreign Key Constraints",
+      "passed": true,
+      "details": "Non-existent venue correctly rejected",
+      "timestamp": null
+    },
+    {
+      "test_name": "Transaction Atomicity",
+      "passed": true,
+      "details": "No partial data committed",
+      "timestamp": null
+    },
+    {
+      "test_name": "Rollback on Validation Error",
+      "passed": true,
+      "details": "Venue count unchanged: 0 -> 0",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking Cancellation Status Restore",
+      "passed": false,
+      "details": "Failed to create booking",
+      "timestamp": null
+    },
+    {
+      "test_name": "Foreign Key Constraint",
+      "passed": true,
+      "details": "Venue correctly linked to user",
+      "timestamp": null
+    },
+    {
+      "test_name": "Booking Transaction Atomicity",
+      "passed": false,
+      "details": "Booking: 422, Redis check: 422",
+      "timestamp": null
+    },
+    {
+      "test_name": "Data Consistency After Update",
+      "passed": true,
+      "details": "Data updated correctly",
+      "timestamp": null
+    },
+    {
+      "test_name": "Session Invalidation",
+      "passed": true,
+      "details": "Access denied after logout",
+      "timestamp": null
+    }
+  ],
+  "adversarial_results": [],
+  "performance_results": {
+    "test_results": [
+      {
+        "test_name": "Baseline Performance",
+        "passed": false,
+        "details": "Error rate: 98.00%",
+        "timestamp": null
+      },
+      {
+        "test_name": "Normal Load Performance",
+        "passed": true,
+        "details": "18/20 succeeded, Avg: 2472.38ms",
+        "timestamp": null
+      },
+      {
+        "test_name": "Heavy Load Performance",
+        "passed": true,
+        "details": "50/50 succeeded, Avg: 4096.59ms",
+        "timestamp": null
+      },
+      {
+        "test_name": "Stress Test Performance",
+        "passed": true,
+        "details": "100/100 succeeded, Avg: 4976.55ms",
+        "timestamp": null
+      }
+    ],
+    "metrics": {
+      "baseline": {
+        "total_requests": 50,
+        "successful_requests": 1,
+        "failed_requests": 49,
+        "error_rate": 98.0,
+        "avg_latency_ms": 13.936214004643261,
+        "median_latency_ms": 8.528250036761165,
+        "p90_latency_ms": 18.033100059255958,
+        "p95_latency_ms": 46.49860004428774,
+        "p99_latency_ms": 119.03719999827445,
+        "min_latency_ms": 6.362800020724535,
+        "max_latency_ms": 119.03719999827445,
+        "status_codes": {
+          "200": 1,
+          "409": 49
+        },
+        "throughput_rps": 71.75549971224757
+      },
+      "normal_load": {
+        "users": 20,
+        "successful": 20,
+        "total": 20,
+        "avg_latency_ms": 2472.3788399947807,
+        "throughput_rps": 4.1473878797425066
+      },
+      "heavy_load": {
+        "users": 50,
+        "successful": 50,
+        "total": 50,
+        "avg_latency_ms": 4096.585657999385,
+        "throughput_rps": 11.018656745332317
+      },
+      "stress_test": {
+        "users": 100,
+        "successful": 100,
+        "total": 100,
+        "avg_latency_ms": 4976.549794002203,
+        "throughput_rps": 14.096543902574972
+      }
+    }
+  },
+  "error_analysis": {
+    "total_failures": 19,
+    "by_category": {
+      "Seat Booking": 6,
+      "Cancel Booking": 1,
+      "Booking": 4,
+      "Redis": 3,
+      "Booking Isolation": 1,
+      "Concurrent Booking": 1,
+      "Concurrent Seat Booking": 1,
+      "Booking Cancellation Status Restore": 1,
+      "Booking Transaction Atomicity": 1
+    },
+    "failed_tests": [
+      {
+        "test_name": "Seat Booking - Duplicate Seat",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Cancel Booking",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Seat Booking - Account Age Validation",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Seat Booking - Past Event",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Booking - Account Age Validation",
+        "passed": false,
+        "details": "Expected 403, got 422",
+        "timestamp": null
+      },
+      {
+        "test_name": "Redis - Booking Key Set",
+        "passed": false,
+        "details": "Redis key not set (Redis may be down)",
+        "timestamp": null
+      },
+      {
+        "test_name": "Redis - Cancellation Clears Key",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Redis - Graceful Degradation",
+        "passed": false,
+        "details": "Booking failed when Redis unavailable: 422",
+        "timestamp": null
+      },
+      {
+        "test_name": "Booking - Inactive Venue",
+        "passed": false,
+        "details": "Expected 400, got 422",
+        "timestamp": null
+      },
+      {
+        "test_name": "Seat Booking - Success",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Seat Booking - Cancel",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Booking - 6-Day Gap Rule",
+        "passed": false,
+        "details": "First booking failed",
+        "timestamp": null
+      },
+      {
+        "test_name": "Seat Booking - Venue Without Seats",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Booking - Success",
+        "passed": false,
+        "details": "Status: 409, {\"detail\":\"Venue is currently booked and unavailable. Please try again later or choose a different date.\"}",
+        "timestamp": null
+      },
+      {
+        "test_name": "Booking Isolation - Cancel",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Concurrent Booking - 6-Day Gap",
+        "passed": false,
+        "details": "0/5 succeeded (expected at least 1)",
+        "timestamp": null
+      },
+      {
+        "test_name": "Concurrent Seat Booking - Same Seat",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Booking Cancellation Status Restore",
+        "passed": false,
+        "details": "Failed to create booking",
+        "timestamp": null
+      },
+      {
+        "test_name": "Booking Transaction Atomicity",
+        "passed": false,
+        "details": "Booking: 422, Redis check: 422",
+        "timestamp": null
+      }
+    ]
+  },
+  "bottleneck_analysis": {
+    "identified": true,
+    "description": "High latency under heavy load",
+    "evidence": "Avg latency: 4096.59ms"
+  },
+  "final_assessment": {
+    "overall_status": "CRITICAL",
+    "security_failures": 1,
+    "recommendation": "Fix security issues immediately"
+  }
+}

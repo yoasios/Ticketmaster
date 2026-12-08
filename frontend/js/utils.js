@@ -37,6 +37,12 @@ function formatTime(iso) {
   return isNaN(d) ? String(iso) : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
+function formatDateTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return isNaN(d) ? String(iso) : d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
 // type: "error" | "success" | "info"
 function notify(container, type, text) {
   container.replaceChildren(h("div", { class: `alert ${type}` }, text));
@@ -57,7 +63,7 @@ function renderNav(active) {
   const loggedOut = active === "login" || active === "register";
   const links = loggedOut
     ? [["login.html", "Log in", "login"], ["register.html", "Sign up", "register"]]
-    : [["index.html", "Browse venues", "home"], ["my-bookings.html", "My bookings", "bookings"], ["my-venues.html", "My venues", "venues"]];
+    : [["index.html", "Browse venues", "home"], ["explore-events.html", "Explore events", "events"], ["my-bookings.html", "My bookings", "bookings"], ["my-seat-bookings.html", "My seat bookings", "seat-bookings"], ["my-venues.html", "My venues", "venues"]];
 
   const nav = h("nav", { class: "nav", "aria-label": "Main" },
     links.map(([href, label, key]) =>

@@ -9,7 +9,7 @@
 <body data-page="venue">
   <header id="site-header" class="site-header"></header>
   <main class="container">
-    <p><a href="index.html">Back to venues</a></p>
+    <p><a href="index.html">Back to venues</a> · <a id="view-detail-link" href="#">View venue details</a></p>
     <div id="page-alert" role="alert" aria-live="polite"></div>
 
     <div class="detail-layout">
@@ -47,6 +47,25 @@
               <div class="field">
                 <label for="how_many_people">Guests <small>(optional)</small></label>
                 <input id="how_many_people" name="how_many_people" type="number" min="1" step="1">
+              </div>
+            </div>
+
+            <div id="section-pricing" class="card pad" hidden style="margin-top: 16px;">
+              <h3>Section pricing <small>(optional)</small></h3>
+              <p class="muted">Set prices for each seat section. Leave empty to use default pricing.</p>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="front_seat_price">Front seat price</label>
+                  <input id="front_seat_price" name="front_seat_price" type="number" min="0" step="1" placeholder="Default">
+                </div>
+                <div class="field">
+                  <label for="middle_seat_price">Middle seat price</label>
+                  <input id="middle_seat_price" name="middle_seat_price" type="number" min="0" step="1" placeholder="Default">
+                </div>
+                <div class="field">
+                  <label for="back_seat_price">Back seat price</label>
+                  <input id="back_seat_price" name="back_seat_price" type="number" min="0" step="1" placeholder="Default">
+                </div>
               </div>
             </div>
             <p id="estimate" class="muted" aria-live="polite"></p>

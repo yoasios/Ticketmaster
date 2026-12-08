@@ -4,10 +4,16 @@
 const PAGE_INITS = {
   home: "initHomePage",
   venue: "initVenuePage",
+  "venue-detail": "initVenueDetailPage",
   login: "initLoginPage",
   register: "initRegisterPage",
   bookings: "initMyBookingsPage",
-  venues: "initMyVenuesPage"
+  "update-event": "initUpdateEventPage",
+  venues: "initMyVenuesPage",
+  events: "initEventsPage",
+  "seat-bookings": "initMySeatBookingsPage",
+  "event-seats": "initEventSeatsPage",
+  "book-seats": "initBookSeatsPage"
 };
 
 document.addEventListener("DOMContentLoaded", () => {

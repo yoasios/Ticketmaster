@@ -24,16 +24,22 @@ class venues(BaseModel):
         "Social & Cultural Events",
         "Others"
     ]] = None
-    status: str = "active"
+    status: Literal["active", "inactive"] = "active"  # Only allow active/inactive on creation
     max_capacity: int
     front_seats: Optional[int] = None
     middle_seats: Optional[int] = None
     back_seats: Optional[int] = None
 
+    @validator('name')
+    def validate_name(cls, v):
+        if not v or not v.strip():
+            raise ValueError('Venue name cannot be empty')
+        return v.strip()
+
     @validator('category')
     def validate_category(cls, v):
         if v is not None and v not in VALID_CATEGORIES:
-            raise ValueError(f'Category must be one of: {", ".join(VALID_CATEGORIES)}')
+            raise ValueError(f'Categpory must be one of: {", ".join(VALID_CATEGORIES)}')
         return v
 
     @validator('max_capacity')
@@ -87,7 +93,7 @@ class VenueUpdate(BaseModel):
         "Social & Cultural Events",
         "Others"
     ]] = None
-    status: Optional[str] = None
+    status: Optional[Literal["active", "inactive"]] = None  # 'booked' is managed by booking system
     max_capacity: Optional[int] = None
     front_seats: Optional[int] = None
     middle_seats: Optional[int] = None
@@ -97,6 +103,12 @@ class VenueUpdate(BaseModel):
     def validate_category(cls, v):
         if v is not None and v not in VALID_CATEGORIES:
             raise ValueError(f'Category must be one of: {", ".join(VALID_CATEGORIES)}')
+        return v
+
+    @validator('status')
+    def validate_status(cls, v):
+        if v is not None and v not in ["active", "inactive"]:
+            raise ValueError('Status must be "active" or "inactive". "booked" status is managed automatically by the booking system.')
         return v
 
     @validator('max_capacity')

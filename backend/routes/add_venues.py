@@ -3,24 +3,33 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from backend.utility.database import get_db
 from backend.schemas.venues_input import venues as VenuesSchema
-from backend.models.user_data import User
 from backend.models.venues_data import venues as VenuesModel
-from backend.auth.auth import get_authenticated_user, set_cookie
+from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
+from backend.security.input_sanitizer import sanitizer
 import logging
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+
+
 @router.post("/add_venues")
 def add_venues(event_data: VenuesSchema, request: Request, response: Response, db: Session = Depends(get_db), user_id: int = Depends(get_authenticated_user)):
-    # Get user for role info
-    user = db.query(User).filter(User.id == user_id).first()
+    # Sanitize inputs
+    try:
+        name = sanitizer.sanitize_venue_name(event_data.name)
+        description = sanitizer.sanitize_description(event_data.description)
+        location = sanitizer.sanitize_string(event_data.location)
+        category = sanitizer.sanitize_string(event_data.category)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
-    # Validate status field
-    if event_data.status not in ["active", "inactive", "booked"]:
-        raise HTTPException(status_code=400, detail="Status must be 'active', 'inactive', or 'booked'")
+    # Validate status field - only allow 'active' or 'inactive' on creation
+    # 'booked' status is managed automatically by the booking system
+    if event_data.status not in ["active", "inactive"]:
+        raise HTTPException(status_code=400, detail="Status must be 'active' or 'inactive'. 'booked' status is managed automatically by the booking system.")
 
     # Validate price
     if event_data.price_per_hour <= 0:
@@ -33,11 +42,11 @@ def add_venues(event_data: VenuesSchema, request: Request, response: Response, d
     # Create new venue
     try:
         new_venue = VenuesModel(
-            name=event_data.name,
-            description=event_data.description,
-            location=event_data.location,
+            name=name,
+            description=description,
+            location=location,
             price_per_hour=event_data.price_per_hour,
-            category=event_data.category,
+            category=category,
             status=event_data.status,
             user_id=user_id,
             max_capacity=event_data.max_capacity,
@@ -46,10 +55,6 @@ def add_venues(event_data: VenuesSchema, request: Request, response: Response, d
             back_seats=event_data.back_seats
         )
 
-        # Update user role to venue_owner if not already
-        if user.role != "venue_owner":
-            user.role = "venue_owner"
-
         db.add(new_venue)
         db.commit()
         db.refresh(new_venue)
@@ -57,13 +62,6 @@ def add_venues(event_data: VenuesSchema, request: Request, response: Response, d
         # Invalidate venue cache (delete all venue-related cache keys)
         cache.delete_pattern("venues:*")
         logger.info(f"Cache invalidated after venue creation: {new_venue.venue_id}")
-
-        # Update JWT/cookie with new role and venue_id
-        set_cookie(response, {
-            "user_id": user_id,
-            "role": user.role,
-            "venue_id": new_venue.venue_id
-        })
 
         return {
             "message": "Venue added successfully",
