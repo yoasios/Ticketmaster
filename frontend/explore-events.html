@@ -4,7 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Explore Events – Venue Booker</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("vb-theme")||"neon"}catch(e){document.documentElement.dataset.theme="neon"}</script>
 </head>
 <body data-page="events">
   <header id="site-header" class="site-header"></header>
@@ -21,7 +25,7 @@
     </div>
     
     <div id="page-alert" role="alert" aria-live="polite"></div>
-    <section id="event-list" class="list" aria-label="Events"></section>
+    <section id="event-list" class="list" aria-label="Events" data-lazy></section>
   </main>
 
   <script src="js/config.js"></script>
@@ -30,5 +34,7 @@
   <script src="js/auth.js"></script>
   <script src="js/events.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/theme.js"></script>
+  
 </body>
 </html>

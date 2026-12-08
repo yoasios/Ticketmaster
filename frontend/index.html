@@ -4,13 +4,25 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Browse venues – Venue Booker</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("vb-theme")||"neon"}catch(e){document.documentElement.dataset.theme="neon"}</script>
 </head>
 <body data-page="home">
   <header id="site-header" class="site-header"></header>
   <main class="container">
-    <h1>Find a venue for your event</h1>
-    <p class="muted">Search by name, location, or description, then open a venue to book it.</p>
+    <section class="hero">
+      <p class="hero-kicker">// live grid access</p>
+      <h1>Find a venue for your event</h1>
+      <p class="lede muted">Search by name, location, or description, then jack into a venue to book it.</p>
+      <div class="hero-chips">
+        <span class="chip">◈ venue search</span>
+        <span class="chip">▣ seat-level booking</span>
+        <span class="chip">◉ encrypted sessions</span>
+      </div>
+    </section>
 
     <form id="filters" class="filters" aria-label="Venue filters">
       <div class="field">
@@ -64,5 +76,6 @@
   <script src="js/auth.js"></script>
   <script src="js/venues.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/theme.js"></script>
 </body>
 </html>

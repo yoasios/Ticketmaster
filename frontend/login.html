@@ -4,12 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Log in – Venue Booker</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("vb-theme")||"neon"}catch(e){document.documentElement.dataset.theme="neon"}</script>
 </head>
 <body data-page="login">
   <header id="site-header" class="site-header"></header>
   <main class="container">
     <section class="card pad auth-card" aria-labelledby="login-title">
+      <p class="auth-kicker">// secure uplink</p>
       <h1 id="login-title">Log in</h1>
       <div id="page-alert" role="alert" aria-live="polite"></div>
       <form id="login-form">
@@ -32,5 +37,7 @@
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/theme.js"></script>
+  
 </body>
 </html>

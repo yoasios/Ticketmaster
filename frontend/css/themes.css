@@ -1,0 +1,196 @@
+/* ============================================================
+   VENUE BOOKER // NIGHT GRID — themes
+   [data-theme] on <html> selects the palette.
+   "neon" is the default (declared in base.css :root).
+   ============================================================ */
+
+[data-theme="dystopian"] {
+  --bg: #0b0303;
+  --bg-2: #1a0808;
+  --surface: rgba(30, 8, 8, 0.78);
+  --surface-2: rgba(48, 12, 12, 0.85);
+  --ink: #ffe9e6;
+  --muted: #c98d84;
+  --faint: #8a5f58;
+  --line: rgba(255, 90, 60, 0.16);
+  --line-strong: rgba(255, 90, 60, 0.45);
+  --brand: #ff5a3c;
+  --brand-soft: rgba(255, 90, 60, 0.12);
+  --accent: #ffb000;
+  --accent-soft: rgba(255, 176, 0, 0.12);
+  --accent-2: #ff3d81;
+  --ok: #9dff57;
+  --ok-soft: rgba(157, 255, 87, 0.12);
+  --err: #ff2d55;
+  --err-soft: rgba(255, 45, 85, 0.12);
+  --info: #ffb000;
+  --warn: #ff7a1a;
+
+  --glow-cyan: 0 0 10px rgba(255, 90, 60, 0.6), 0 0 34px rgba(255, 90, 60, 0.2);
+  --glow-magenta: 0 0 10px rgba(255, 176, 0, 0.6), 0 0 36px rgba(255, 176, 0, 0.22);
+  --glow-green: 0 0 10px rgba(157, 255, 87, 0.5), 0 0 30px rgba(157, 255, 87, 0.16);
+  --glow-red: 0 0 10px rgba(255, 45, 85, 0.6), 0 0 32px rgba(255, 45, 85, 0.2);
+
+  --header-bg: rgba(14, 3, 3, 0.85);
+  --grid-line: rgba(255, 90, 60, 0.07);
+}
+
+/* dystopian-only flourishes */
+
+[data-theme="dystopian"] .brand {
+  animation: dystopian-brand-flicker 3s steps(2) infinite;
+}
+@keyframes dystopian-brand-flicker {
+  0%, 90%, 100% { opacity: 1; }
+  91% { opacity: 0.7; }
+  92% { opacity: 1; }
+  95% { opacity: 0.5; }
+  96% { opacity: 1; }
+}
+
+[data-theme="dystopian"] .nav a.active {
+  animation: dystopian-nav-pulse 1.5s ease-in-out infinite;
+}
+@keyframes dystopian-nav-pulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(255, 90, 60, 0.5); }
+  50% { box-shadow: 0 0 20px rgba(255, 90, 60, 0.8), 0 0 40px rgba(255, 90, 60, 0.3); }
+}
+
+[data-theme="dystopian"] .card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 30px rgba(255, 176, 0, 0.3), 0 0 60px rgba(255, 176, 0, 0.1);
+}
+
+[data-theme="dystopian"] .badge:hover {
+  animation: dystopian-badge-cycle 1s linear infinite;
+}
+@keyframes dystopian-badge-cycle {
+  0% { background: var(--brand-soft); border-color: rgba(255,90,60,.4); color: var(--brand); }
+  33% { background: var(--accent-soft); border-color: rgba(255,176,0,.45); color: var(--accent); }
+  66% { background: var(--ok-soft); border-color: rgba(157,255,87,.4); color: var(--ok); }
+  100% { background: var(--brand-soft); border-color: rgba(255,90,60,.4); color: var(--brand); }
+}
+
+[data-theme="dystopian"] .site-header::after {
+  height: 3px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--accent) 0 14px,
+    transparent 14px 28px
+  );
+  opacity: 0.9;
+  animation: dystopian-header-stripes 2s linear infinite;
+}
+@keyframes dystopian-header-stripes {
+  from { background-position: 0 0; }
+  to { background-position: 28px 0; }
+}
+
+[data-theme="dystopian"] body::before {
+  background:
+    radial-gradient(ellipse 90% 55% at 12% -8%, rgba(255, 90, 60, 0.16), transparent 60%),
+    radial-gradient(ellipse 80% 50% at 88% 108%, rgba(255, 176, 0, 0.1), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 55% 45%, rgba(255, 45, 85, 0.05), transparent 65%),
+    linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 100% 46px,
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 46px 100%,
+    linear-gradient(180deg, var(--bg-2), var(--bg) 70%);
+  background-attachment: fixed;
+}
+
+[data-theme="dystopian"] body::after {
+  background:
+    linear-gradient(transparent 0%, rgba(255, 90, 60, 0.06) 100%),
+    repeating-linear-gradient(90deg, rgba(255, 90, 60, 0.25) 0 2px, transparent 2px 90px),
+    repeating-linear-gradient(0deg, rgba(255, 90, 60, 0.25) 0 2px, transparent 2px 34px);
+}
+
+[data-theme="dystopian"] .hero::before {
+  background: linear-gradient(transparent 0%, rgba(255, 90, 60, 0.16) 100%);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 14px);
+          mask: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px 14px);
+}
+
+[data-theme="dystopian"] .hero::after {
+  background: linear-gradient(180deg, rgba(255, 176, 0, 0.55), rgba(255, 45, 85, 0.1) 55%, transparent 75%);
+}
+
+[data-theme="dystopian"] .hero h1,
+[data-theme="dystopian"] .page-head h1,
+[data-theme="dystopian"] .empty h3 {
+  background: linear-gradient(90deg, var(--brand) 10%, #ffb59d 45%, var(--accent) 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: dystopian-heading-glow 2s ease-in-out infinite;
+}
+@keyframes dystopian-heading-glow {
+  0%, 100% { filter: drop-shadow(0 0 10px rgba(255, 90, 60, 0.3)); }
+  50% { filter: drop-shadow(0 0 20px rgba(255, 90, 60, 0.6)); }
+}
+
+[data-theme="dystopian"] .btn-primary {
+  background: linear-gradient(135deg, var(--brand), #d63f22);
+  animation: dystopian-btn-pulse 2s ease-in-out infinite;
+}
+@keyframes dystopian-btn-pulse {
+  0%, 100% { box-shadow: var(--glow-cyan); }
+  50% { box-shadow: 0 0 20px rgba(255, 90, 60, 0.9), 0 0 60px rgba(255, 90, 60, 0.4); }
+}
+
+[data-theme="dystopian"] .btn-accent {
+  background: linear-gradient(135deg, var(--accent), #c77f00);
+  color: #1a1200;
+}
+
+[data-theme="dystopian"] .seat.available {
+  border-color: rgba(255, 90, 60, 0.5);
+  color: var(--brand);
+  background: rgba(255, 90, 60, 0.08);
+  animation: dystopian-seat-pulse 3s ease-in-out infinite;
+}
+@keyframes dystopian-seat-pulse {
+  0%, 100% { border-color: rgba(255, 90, 60, 0.5); }
+  50% { border-color: rgba(255, 90, 60, 0.8); box-shadow: 0 0 8px rgba(255, 90, 60, 0.3); }
+}
+[data-theme="dystopian"] .seat.available:hover {
+  background: rgba(255, 90, 60, 0.22);
+  box-shadow: var(--glow-cyan);
+}
+[data-theme="dystopian"] .seat.selected {
+  background: linear-gradient(135deg, var(--accent), #b37600);
+  color: #1a1200;
+  box-shadow: var(--glow-magenta);
+}
+
+[data-theme="dystopian"] .alert.error { animation: dystopian-alert-red 1.5s ease-in-out infinite; }
+@keyframes dystopian-alert-red {
+  0%, 100% { box-shadow: var(--glow-red); }
+  50% { box-shadow: 0 0 25px rgba(255, 45, 85, 1), 0 0 70px rgba(255, 45, 85, 0.5); }
+}
+
+[data-theme="dystopian"] .chip {
+  animation: dystopian-chip-flicker 2s steps(2) infinite;
+}
+@keyframes dystopian-chip-flicker {
+  0%, 90%, 100% { opacity: 1; }
+  91% { opacity: 0.6; }
+  92% { opacity: 1; }
+}
+
+[data-theme="dystopian"] .auth-kicker {
+  animation: dystopian-kicker-glitch 3s steps(2) infinite;
+}
+@keyframes dystopian-kicker-glitch {
+  0%, 85%, 100% { transform: none; }
+  86% { transform: translateX(-3px) skewX(10deg); }
+  87% { transform: translateX(3px) skewX(-10deg); }
+  88% { transform: none; }
+}
+
+[data-theme="dystopian"] ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--brand), var(--accent));
+  animation: dystopian-scrollbar 3s ease-in-out infinite;
+}
+@keyframes dystopian-scrollbar {
+  0%, 100% { box-shadow: 0 0 5px rgba(255, 90, 60, 0.3); }
+  50% { box-shadow: 0 0 15px rgba(255, 90, 60, 0.6); }
+}

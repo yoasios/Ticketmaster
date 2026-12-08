@@ -148,13 +148,16 @@ function renderVenueDetailNew(venue) {
   );
 }
 
+
 async function loadVenueBookings(venueId) {
   const bookingsSection = $("#venue-bookings");
   const bookingsList = $("#bookings-list");
 
   try {
     const data = await Api.venueBookings(venueId);
-    const bookings = Array.isArray(data && data.bookings) ? data.bookings : (Array.isArray(data) ? data : []);
+    const bookings = Array.isArray(data && data.bookings)
+      ? data.bookings
+      : (Array.isArray(data) ? data : []);
 
     if (!bookings.length) {
       bookingsSection.hidden = true;
@@ -162,19 +165,26 @@ async function loadVenueBookings(venueId) {
     }
 
     bookingsSection.hidden = false;
+
     bookingsList.replaceChildren(...bookings.map(booking => {
       return h("div", { class: "item" },
         h("div", { class: "item-head" },
-          h("div", {}, h("h3", {}, booking.event_name || "Untitled event"), h("p", { class: "muted" }, formatDate(booking.date))),
-          h("span", { class: `badge status-${booking.status}` }, booking.status)),
+          h("div", {},
+            h("h3", {}, booking.event_name || "Untitled event"),
+            h("p", { class: "muted" }, formatDate(booking.date))
+          ),
+          h("span", { class: `badge status-${booking.status}` }, booking.status)
+        ),
         h("p", {}, booking.description || ""),
         h("dl", { class: "meta" },
           h("div", {}, h("dt", {}, "Date"), h("dd", {}, formatDate(booking.date))),
           h("div", {}, h("dt", {}, "Entry time"), h("dd", {}, formatTime(booking.entry_time))),
           h("div", {}, h("dt", {}, "Duration"), h("dd", {}, `${booking.duration_hours} h`)),
           h("div", {}, h("dt", {}, "Total price"), h("dd", {}, formatMoney(booking.total_price)))
+        )
       );
     }));
+
   } catch (err) {
     console.error("Failed to load venue bookings:", err);
   }

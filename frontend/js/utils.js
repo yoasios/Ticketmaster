@@ -25,21 +25,36 @@ function formatMoney(value) {
     : "—";
 }
 
+/* Parse date strings as local time, not UTC. Handles YYYY-MM-DD and YYYY-MM-DD HH:mm:ss. */
+function parseLocalDate(iso) {
+  if (!iso) return null;
+  if (iso.includes("T")) return new Date(iso); // full ISO with 'T', keep as-is
+  if (iso.includes(" ")) {
+    const [datePart, timePart] = iso.split(" ");
+    const [y, m, d] = datePart.split("-").map(Number);
+    const [hh, mm, ss] = timePart.split(":").map(Number);
+    return new Date(y, m - 1, d, hh, mm, ss || 0);
+  }
+  // date-only YYYY-MM-DD: treat as local midnight
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
 function formatDate(iso) {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = parseLocalDate(iso);
   return isNaN(d) ? String(iso) : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
 function formatTime(iso) {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = parseLocalDate(iso);
   return isNaN(d) ? String(iso) : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
 function formatDateTime(iso) {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = parseLocalDate(iso);
   return isNaN(d) ? String(iso) : d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
