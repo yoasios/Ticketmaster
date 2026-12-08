@@ -60,15 +60,76 @@ class RedisCache:
             logger.warning(f"Redis delete failed for key {key}: {e}")
     
     def delete_pattern(self, pattern: str):
-        """Delete keys matching pattern, ignore errors"""
+        """Delete keys matching pattern using SCAN (production-friendly)"""
         if not self.enabled:
             return
         try:
-            keys = self.redis.keys(pattern)
-            if keys:
-                self.redis.delete(*keys)
+            # Use SCAN instead of KEYS to avoid blocking Redis
+            cursor = '0'
+            keys_to_delete = []
+            
+            while cursor != 0:
+                cursor, keys = self.redis.scan(cursor=cursor, match=pattern, count=100)
+                if keys:
+                    keys_to_delete.extend(keys)
+            
+            if keys_to_delete:
+                self.redis.delete(*keys_to_delete)
+                logger.info(f"Deleted {len(keys_to_delete)} keys matching pattern: {pattern}")
+                
         except Exception as e:
             logger.warning(f"Redis delete_pattern failed for {pattern}: {e}")
+
+    def delete_venue_cache(self, venue_id: int):
+        """Delete cache entries for a specific venue only (granular invalidation)"""
+        if not self.enabled:
+            return
+        try:
+            # Delete venue-specific cache keys using SCAN
+            patterns = [
+                f"venue:{venue_id}:*",
+                f"venues:*venue_id:{venue_id}*"
+            ]
+            for pattern in patterns:
+                cursor = '0'
+                keys_to_delete = []
+                
+                while cursor != 0:
+                    cursor, keys = self.redis.scan(cursor=cursor, match=pattern, count=100)
+                    if keys:
+                        keys_to_delete.extend(keys)
+                
+                if keys_to_delete:
+                    self.redis.delete(*keys_to_delete)
+            
+            logger.info(f"Invalidated cache for venue {venue_id}")
+        except Exception as e:
+            logger.warning(f"Failed to invalidate cache for venue {venue_id}: {e}")
+
+    def delete_booking_cache(self, booking_id: int):
+        """Delete cache entries for a specific booking"""
+        if not self.enabled:
+            return
+        try:
+            patterns = [
+                f"seat:{booking_id}:*",
+                f"booking:{booking_id}:*"
+            ]
+            for pattern in patterns:
+                cursor = '0'
+                keys_to_delete = []
+                
+                while cursor != 0:
+                    cursor, keys = self.redis.scan(cursor=cursor, match=pattern, count=100)
+                    if keys:
+                        keys_to_delete.extend(keys)
+                
+                if keys_to_delete:
+                    self.redis.delete(*keys_to_delete)
+            
+            logger.info(f"Invalidated cache for booking {booking_id}")
+        except Exception as e:
+            logger.warning(f"Failed to invalidate cache for booking {booking_id}: {e}")
     
     def set_venue_booked(self, venue_id: int, duration_hours: int):
         """Mark venue as booked with expiry time (TTL = duration in seconds)"""
@@ -93,43 +154,42 @@ class RedisCache:
             logger.warning(f"Failed to check venue {venue_id} booking status: {e}")
             return False
 
-    def try_book_venue_atomic(self, venue_id: int, duration_hours: int) -> bool:
+    def try_book_venue_atomic(self, venue_id: int, event_end_time: datetime) -> bool:
         """
-        Atomically check if venue is available and book it using Redis transaction.
+        Atomically check if venue is available and book it using Redis SET with EX option.
         Returns True if booking succeeded, False if venue was already booked.
         This prevents race conditions between check and set.
+        
+        Args:
+            venue_id: The venue ID to book
+            event_end_time: The calculated event end time (date + entry_time + duration)
+                          Used to set correct TTL so lock expires when event actually ends
         """
         if not self.enabled:
-            return True  # If Redis is down, allow booking (rely on database constraints)
+            return False  # FAIL CLOSED - reject booking if Redis is down
 
         try:
             key = f"venue:{venue_id}:booked"
-            ttl_seconds = duration_hours * 3600
+            ttl_seconds = int((event_end_time - datetime.now(timezone.utc)).total_seconds())
 
-            # Use Redis transaction (MULTI/EXEC) for atomicity
-            pipeline = self.redis.pipeline()
-            pipeline.exists(key)
-            pipeline.setex(key, ttl_seconds, "booked")
-            results = pipeline.execute()
-
-            # results[0] is the EXISTS result (1 if key existed, 0 if not)
-            # results[1] is the SETEX result
-            was_already_booked = results[0] == 1
-
-            if was_already_booked:
-                # Rollback the set (though SETEX is already executed, we need to handle this)
-                # In a real distributed system, we'd use proper locking or conditional SET (SETNX)
-                # For now, we'll delete the key we just set if it was already booked
-                self.redis.delete(key)
-                logger.warning(f"Venue {venue_id} was already booked (race condition prevented)")
+            if ttl_seconds <= 0:
+                logger.warning(f"Cannot book venue - event_end_time is in the past")
                 return False
-            else:
-                logger.info(f"Venue {venue_id} atomically booked for {duration_hours} hours")
+
+            # Use SET with EX option for true atomicity (set+expire in one operation)
+            # This is atomic and prevents the race condition between SETNX and EXPIRE
+            was_locked = self.redis.set(key, "booked", ex=ttl_seconds, nx=True)
+
+            if was_locked:
+                logger.info(f"Venue {venue_id} atomically booked, expires in {ttl_seconds}s (at {event_end_time.isoformat()})")
                 return True
+            else:
+                logger.warning(f"Venue {venue_id} was already booked")
+                return False
 
         except Exception as e:
-            logger.warning(f"Failed to atomically book venue {venue_id}: {e}")
-            return True  # Fail open - allow booking if Redis fails
+            logger.error(f"Failed to atomically book venue {venue_id}: {e}")
+            return False  # FAIL CLOSED - reject booking if Redis fails
     
     def clear_venue_booking(self, venue_id: int):
         """Manually clear venue booking status (e.g., on cancellation)"""
@@ -146,9 +206,16 @@ class RedisCache:
         """
         Atomically lock a seat for a user with expiration.
         Returns True if lock succeeded, False if seat was already locked.
+        
+        Args:
+            book_id: The booking ID
+            seat_number: The seat number
+            seat_section: The seat section (front/middle/back)
+            user_id: The user ID who owns the lock (stored as value for ownership verification)
+            expires_at: The event end time for TTL calculation
         """
         if not self.enabled:
-            return True  # If Redis is down, allow booking (rely on database constraints)
+            return False  # FAIL CLOSED - reject booking if Redis is down
 
         try:
             key = f"seat:{book_id}:{seat_section}:{seat_number}"
@@ -158,12 +225,11 @@ class RedisCache:
                 logger.warning(f"Cannot lock seat - expires_at is in the past")
                 return False
 
-            # Use SETNX for atomic locking (only set if key doesn't exist)
-            was_locked = self.redis.setnx(key, str(user_id))
+            # Use SET with EX option for true atomicity (set+expire in one operation)
+            # Store user_id as value for ownership verification
+            was_locked = self.redis.set(key, str(user_id), ex=ttl_seconds, nx=True)
 
             if was_locked:
-                # Set expiration time
-                self.redis.expire(key, ttl_seconds)
                 logger.info(f"Seat {seat_number} ({seat_section}) locked for user {user_id} in booking {book_id}, expires in {ttl_seconds}s")
                 return True
             else:
@@ -171,19 +237,58 @@ class RedisCache:
                 return False
 
         except Exception as e:
-            logger.warning(f"Failed to lock seat {seat_number} ({seat_section}) in booking {book_id}: {e}")
-            return True  # Fail open - allow booking if Redis fails
+            logger.error(f"Failed to lock seat {seat_number} ({seat_section}) in booking {book_id}: {e}")
+            return False  # FAIL CLOSED - reject booking if Redis fails
 
-    def unlock_seat(self, book_id: int, seat_number: int, seat_section: str):
-        """Unlock a seat (e.g., on cancellation)"""
+    def unlock_seat(self, book_id: int, seat_number: int, seat_section: str, user_id: int = None, retry_count: int = 3) -> bool:
+        """
+        Unlock a seat (e.g., on cancellation) with ownership verification and retry logic.
+        
+        Args:
+            book_id: The booking ID
+            seat_number: The seat number
+            seat_section: The seat section
+            user_id: The user ID who owns the lock (optional verification)
+            retry_count: Number of retry attempts on failure
+            
+        Returns:
+            True if unlock succeeded, False if failed
+        """
         if not self.enabled:
-            return
-        try:
-            key = f"seat:{book_id}:{seat_section}:{seat_number}"
-            self.redis.delete(key)
-            logger.info(f"Unlocked seat {seat_number} ({seat_section}) in booking {book_id}")
-        except Exception as e:
-            logger.warning(f"Failed to unlock seat {seat_number} ({seat_section}) in booking {book_id}: {e}")
+            return True  # If Redis is down, consider it unlocked (database is source of truth)
+
+        key = f"seat:{book_id}:{seat_section}:{seat_number}"
+        
+        for attempt in range(retry_count):
+            try:
+                # Verify ownership if user_id provided
+                if user_id is not None:
+                    current_owner = self.redis.get(key)
+                    if current_owner and current_owner != str(user_id):
+                        logger.warning(
+                            f"Unlock failed: seat {seat_number} ({seat_section}) owned by user {current_owner}, "
+                            f"not by requesting user {user_id}"
+                        )
+                        return False
+                
+                result = self.redis.delete(key)
+                if result > 0:
+                    logger.info(f"Unlocked seat {seat_number} ({seat_section}) in booking {book_id}")
+                    return True
+                else:
+                    logger.warning(f"Seat {seat_number} ({seat_section}) was not locked (attempt {attempt + 1}/{retry_count})")
+                    return True  # Key didn't exist, consider it unlocked
+                    
+            except Exception as e:
+                if attempt < retry_count - 1:
+                    logger.warning(f"Failed to unlock seat {seat_number} ({seat_section}) (attempt {attempt + 1}/{retry_count}): {e}")
+                    import time
+                    time.sleep(0.1 * (attempt + 1))  # Exponential backoff
+                else:
+                    logger.error(f"Failed to unlock seat {seat_number} ({seat_section}) after {retry_count} attempts: {e}")
+                    return False
+        
+        return False
 
     def is_seat_locked(self, book_id: int, seat_number: int, seat_section: str) -> bool:
         """Check if a seat is currently locked"""
@@ -195,6 +300,42 @@ class RedisCache:
         except Exception as e:
             logger.warning(f"Failed to check seat lock for {seat_number} ({seat_section}) in booking {book_id}: {e}")
             return False
+
+    def check_and_cleanup_stale_locks(self, book_id: int, seat_numbers: list, seat_section: str):
+        """
+        Check for stale locks that don't correspond to actual database bookings.
+        This is called when Redis locks may be out of sync with database state.
+        """
+        if not self.enabled:
+            return False
+
+        try:
+            cleaned = 0
+            for seat_number in seat_numbers:
+                key = f"seat:{book_id}:{seat_section}:{seat_number}"
+                if self.redis.exists(key) > 0:
+                    # Check if this lock is valid by verifying the booking
+                    # This is a heuristic - in production, you'd want a more robust check
+                    # For now, we'll just log it and let TTL handle expiration
+                    logger.warning(f"Potential stale lock detected: seat {seat_number} ({seat_section}) in booking {book_id}")
+            return cleaned > 0
+        except Exception as e:
+            logger.warning(f"Failed to check for stale locks: {e}")
+            return False
+
+    def force_unlock_seat(self, book_id: int, seat_number: int, seat_section: str):
+        """
+        Force unlock a seat (used for stale lock cleanup).
+        This should only be called when you're certain the lock is stale.
+        """
+        if not self.enabled:
+            return
+        try:
+            key = f"seat:{book_id}:{seat_section}:{seat_number}"
+            self.redis.delete(key)
+            logger.warning(f"Force unlocked seat {seat_number} ({seat_section}) in booking {book_id}")
+        except Exception as e:
+            logger.warning(f"Failed to force unlock seat {seat_number} ({seat_section}) in booking {book_id}: {e}")
 
     def close(self):
         """Close Redis connection"""

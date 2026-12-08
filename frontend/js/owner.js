@@ -132,7 +132,7 @@ async function showVenueBookings(v) {
 
   try {
     const data = await Api.venueBookings(v.venue_id);
-    const rows = Array.isArray(data && data.bookings) ? data.bookings : [];
+    const rows = Array.isArray(data) ? data : (Array.isArray(data && data.bookings) ? data.bookings : []);
     if (!rows.length) {
       body.replaceChildren(h("p", { class: "muted" }, "No one has booked this venue yet."));
       return;

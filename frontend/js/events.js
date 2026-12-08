@@ -5,6 +5,7 @@
 async function initEventsPage() {
   renderNav("events");
   if (!(await Auth.requireLogin())) return;
+  setupEventTabs();
   loadEvents("all");
 }
 
@@ -24,13 +25,25 @@ async function loadEvents(tab = "all") {
     }
 
     const events = Array.isArray(data && data.events) ? [...data.events] : [];
-    
+
     if (tab === "all") {
-      events.sort((a, b) => new Date(b.event_date) - new Date(a.event_date));
+      events.sort((a, b) => {
+        const dateA = new Date(a.event_date || 0);
+        const dateB = new Date(b.event_date || 0);
+        return dateB - dateA;
+      });
     } else if (tab === "upcoming") {
-      events.sort((a, b) => new Date(a.event_date) - new Date(b.event_date));
+      events.sort((a, b) => {
+        const dateA = new Date(a.event_date || 0);
+        const dateB = new Date(b.event_date || 0);
+        return dateA - dateB;
+      });
     } else {
-      events.sort((a, b) => new Date(b.event_date) - new Date(a.event_date));
+      events.sort((a, b) => {
+        const dateA = new Date(a.event_date || 0);
+        const dateB = new Date(b.event_date || 0);
+        return dateB - dateA;
+      });
     }
 
     if (!events.length) {
@@ -89,7 +102,7 @@ function eventItem(e) {
 }
 
 // Tab switching
-document.addEventListener("DOMContentLoaded", () => {
+function setupEventTabs() {
   const tabs = document.querySelectorAll(".tab");
   tabs.forEach(tab => {
     tab.addEventListener("click", () => {
@@ -100,10 +113,10 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       tab.classList.add("active");
       tab.setAttribute("aria-selected", "true");
-      
+
       // Load events for selected tab
       const tabType = tab.dataset.tab;
       loadEvents(tabType);
     });
   });
-});
+}

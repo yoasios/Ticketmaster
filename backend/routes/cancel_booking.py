@@ -1,10 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from backend.utility.database import get_db
 from backend.models.book_venue import book_venue as BookingModel
 from backend.models.venues_data import venues as VenuesModel
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
+from backend.security.rate_limiter import rate_limit, get_client_ip
 import logging
 
 logger = logging.getLogger(__name__)
@@ -12,8 +13,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.put("/cancel_booking/{booking_id}")
+@rate_limit(get_client_ip, max_requests=20, window_seconds=60)
 def cancel_booking(
     booking_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     user_id: int = Depends(get_authenticated_user)
 ):
@@ -35,6 +38,9 @@ def cancel_booking(
 
         # Clear Redis booking status to make venue immediately available
         cache.clear_venue_booking(booking.venue_id)
+
+        # Invalidate booking cache
+        cache.delete_booking_cache(booking_id)
 
         # Atomic commit
         db.commit()

@@ -3,9 +3,12 @@ from sqlalchemy.orm import Session
 from backend.utility.database import get_db
 from backend.models.user_data import User
 from backend.models.venues_data import venues as VenuesModel
+from backend.models.book_venue import book_venue as BookingModel
+from backend.models.participate_in_event import SeatBooking
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
 from backend.schemas.venues_input import VenueUpdate
+from backend.security.rate_limiter import rate_limit, get_client_ip
 import logging
 
 logger = logging.getLogger(__name__)
@@ -13,11 +16,19 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.put("/update_your_venues/{venue_id}")
-def update_your_venues(venue_id: int, venue_update: VenueUpdate, db: Session = Depends(get_db), user_id: int = Depends(get_authenticated_user)):
-    # Get the venue
-    venue = db.query(VenuesModel).filter(VenuesModel.venue_id == venue_id, VenuesModel.user_id == user_id).first()
+@rate_limit(get_client_ip, max_requests=30, window_seconds=60)
+def update_your_venues(venue_id: int, venue_update: VenueUpdate, request: Request, db: Session = Depends(get_db), user_id: int = Depends(get_authenticated_user)):
+    # Get the venue with row lock for optimistic locking
+    venue = db.query(VenuesModel).filter(
+        VenuesModel.venue_id == venue_id, 
+        VenuesModel.user_id == user_id
+    ).with_for_update().first()
+    
     if not venue:
         raise HTTPException(status_code=404, detail="Venue not found")
+    
+    # Store current version for optimistic locking
+    current_version = venue.version
     
     # Update only provided fields
     if venue_update.name is not None:
@@ -48,6 +59,28 @@ def update_your_venues(venue_id: int, venue_update: VenueUpdate, db: Session = D
     if venue_update.max_capacity is not None:
         if venue_update.max_capacity <= 0:
             raise HTTPException(status_code=400, detail="Max capacity must be greater than 0")
+
+        # Check existing seat bookings before reducing capacity
+        if venue_update.max_capacity < venue.max_capacity:
+            # Get all confirmed bookings for this venue
+            bookings = db.query(BookingModel).filter(
+                BookingModel.venue_id == venue_id,
+                BookingModel.status == "confirmed"
+            ).all()
+
+            for booking in bookings:
+                booked_seats = db.query(SeatBooking).filter(
+                    SeatBooking.book_id == booking.book_id,
+                    SeatBooking.status == "booked"
+                ).count()
+
+                if booked_seats > venue_update.max_capacity:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Cannot reduce capacity to {venue_update.max_capacity}. "
+                              f"Booking '{booking.name_event}' has {booked_seats} confirmed seats."
+                    )
+
         venue.max_capacity = venue_update.max_capacity
     if venue_update.front_seats is not None:
         venue.front_seats = venue_update.front_seats
@@ -56,11 +89,21 @@ def update_your_venues(venue_id: int, venue_update: VenueUpdate, db: Session = D
     if venue_update.back_seats is not None:
         venue.back_seats = venue_update.back_seats
     
-    db.commit()
-    db.refresh(venue)
+    # Increment version for optimistic locking
+    venue.version = current_version + 1
     
-    # Invalidate venue cache
-    cache.delete_pattern("venues:*")
+    try:
+        db.commit()
+        db.refresh(venue)
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="This venue was modified by another request. Please refresh and try again."
+        )
+    
+    # Invalidate venue cache (only this venue)
+    cache.delete_venue_cache(venue_id)
     logger.info(f"Cache invalidated after venue update: {venue_id}")
     
     return {

@@ -51,9 +51,33 @@ function mountBookingForm(venue) {
 
     // Add section pricing if venue has 55+ capacity and values are provided
     if (venue.max_capacity && venue.max_capacity >= 55) {
-      if (f.front_seat_price.value !== "") payload.front_seat_price = Number(f.front_seat_price.value);
-      if (f.middle_seat_price.value !== "") payload.middle_seat_price = Number(f.middle_seat_price.value);
-      if (f.back_seat_price.value !== "") payload.back_seat_price = Number(f.back_seat_price.value);
+      if (f.front_seat_price.value !== "") {
+        const frontPrice = Number(f.front_seat_price.value);
+        if (frontPrice < 0) {
+          notify(box, "error", "Front seat price cannot be negative.");
+          setBusy(btn, false);
+          return;
+        }
+        payload.front_seat_price = frontPrice;
+      }
+      if (f.middle_seat_price.value !== "") {
+        const middlePrice = Number(f.middle_seat_price.value);
+        if (middlePrice < 0) {
+          notify(box, "error", "Middle seat price cannot be negative.");
+          setBusy(btn, false);
+          return;
+        }
+        payload.middle_seat_price = middlePrice;
+      }
+      if (f.back_seat_price.value !== "") {
+        const backPrice = Number(f.back_seat_price.value);
+        if (backPrice < 0) {
+          notify(box, "error", "Back seat price cannot be negative.");
+          setBusy(btn, false);
+          return;
+        }
+        payload.back_seat_price = backPrice;
+      }
     }
 
     box.replaceChildren();

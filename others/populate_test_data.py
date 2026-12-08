@@ -107,6 +107,7 @@ def populate_test_data():
                 description=f"A wonderful event at {venue.name}",
                 entry_time=entry_time,
                 status=random.choice(["confirmed", "completed", "cancelled"]),
+                created_at=datetime.now(timezone.utc),
                 front_seat_price=random.randint(10, 50) if venue.front_seats else None,
                 middle_seat_price=random.randint(10, 50) if venue.middle_seats else None,
                 back_seat_price=random.randint(10, 50) if venue.back_seats else None

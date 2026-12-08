@@ -5,16 +5,13 @@ from backend.schemas.login_input import UserLogin
 from backend.models.user_data import User
 from backend.auth.hash import verify_password
 from backend.auth.auth import encode_token, set_cookie
-from backend.security.rate_limiter import rate_limiter, get_client_ip
+from backend.security.rate_limiter import rate_limit, get_client_ip
 
 router = APIRouter()
 
 @router.post("/login")
+@rate_limit(get_client_ip, max_requests=5, window_seconds=60)
 def login(users: UserLogin, response: Response, request: Request, db: Session = Depends(get_db)):
-    # Rate limiting by IP
-    client_ip = get_client_ip(request)
-    if not rate_limiter.is_allowed(f"login:{client_ip}"):
-        raise HTTPException(status_code=429, detail="Too many login attempts. Please try again later.")
 
     user = db.query(User).filter(User.email == users.email).first()
     if not user:

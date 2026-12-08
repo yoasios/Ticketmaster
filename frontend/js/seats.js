@@ -108,6 +108,8 @@ async function loadBookSeatsForm(bookingId) {
 
   let selectedSeat = null;
   let currentSection = "front";
+  const replaceParticipantId = new URLSearchParams(location.search).get("replace");
+  const isReplaceMode = replaceParticipantId !== null;
 
   try {
     const data = await Api.eventSeats(bookingId);
@@ -131,6 +133,13 @@ async function loadBookSeatsForm(bookingId) {
         h("div", {}, h("dt", {}, "Duration"), h("dd", {}, eventInfo.duration_hours ? `${eventInfo.duration_hours} h` : "—"))
       )
     );
+
+    // Update button text for replace mode
+    if (isReplaceMode) {
+      btn.textContent = "Replace seat";
+      const bookTitle = $("#book-title");
+      if (bookTitle) bookTitle.textContent = "Replace your seat";
+    }
 
     // Display existing seat bookings
     if (seatBookings.length > 0) {
@@ -157,7 +166,7 @@ async function loadBookSeatsForm(bookingId) {
     const renderSeatMap = (section) => {
       currentSection = section;
       const sectionSeats = eventInfo[`${section}_seats`] || 0;
-      const sectionPrice = eventInfo[`${section}_seat_price`] || 0;
+      const sectionPrice = eventInfo[`${section}_seat_price`] !== undefined && eventInfo[`${section}_seat_price`] !== null ? eventInfo[`${section}_seat_price`] : 0;
 
       if (sectionSeats === 0) {
         seatMap.replaceChildren(h("p", { class: "muted" }, `No ${section} seats configured for this venue.`));
@@ -231,21 +240,35 @@ async function loadBookSeatsForm(bookingId) {
     btn.addEventListener("click", async () => {
       if (!selectedSeat) return;
 
-      const payload = {
-        book_id: Number(bookingId),
-        seat_number: selectedSeat.number,
-        seat_section: selectedSeat.section
-      };
-
       box.replaceChildren();
-      setBusy(btn, true, "Booking seat…");
+      setBusy(btn, true, isReplaceMode ? "Replacing seat…" : "Booking seat…");
       try {
-        const res = await Api.bookSeat(payload);
-        box.replaceChildren(h("div", { class: "alert success" },
-          h("strong", {}, res.message || "Seat booked."),
-          h("div", {}, `Seat #${selectedSeat.number} in ${selectedSeat.section} section`),
-          h("div", {}, `Price: ${formatMoney(res.seat_price)}`),
-          h("a", { href: `event-seats.html?booking_id=${bookingId}` }, "View all seats")));
+        let res;
+        if (isReplaceMode) {
+          const payload = {
+            seat_section: selectedSeat.section,
+            seat_number: selectedSeat.number
+          };
+          res = await Api.replaceSeat(replaceParticipantId, payload);
+          box.replaceChildren(h("div", { class: "alert success" },
+            h("strong", {}, res.message || "Seat replaced."),
+            h("div", {}, `Old seat: ${res.old_seat}`),
+            h("div", {}, `New seat: ${res.new_seat}`),
+            h("div", {}, `Price: ${formatMoney(res.seat_price)}`),
+            h("a", { href: `my-seat-bookings.html` }, "View my seat bookings")));
+        } else {
+          const payload = {
+            book_id: Number(bookingId),
+            seat_number: selectedSeat.number,
+            seat_section: selectedSeat.section
+          };
+          res = await Api.bookSeat(payload);
+          box.replaceChildren(h("div", { class: "alert success" },
+            h("strong", {}, res.message || "Seat booked."),
+            h("div", {}, `Seat #${selectedSeat.number} in ${selectedSeat.section} section`),
+            h("div", {}, `Price: ${formatMoney(res.seat_price)}`),
+            h("a", { href: `event-seats.html?booking_id=${bookingId}` }, "View all seats")));
+        }
         btn.disabled = true;
       } catch (err) {
         notify(box, "error", err.message);

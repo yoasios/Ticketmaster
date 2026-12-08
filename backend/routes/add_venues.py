@@ -7,6 +7,7 @@ from backend.models.venues_data import venues as VenuesModel
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
 from backend.security.input_sanitizer import sanitizer
+from backend.security.rate_limiter import rate_limit, get_client_ip
 import logging
 
 logger = logging.getLogger(__name__)
@@ -16,6 +17,7 @@ router = APIRouter()
 
 
 @router.post("/add_venues")
+@rate_limit(get_client_ip, max_requests=10, window_seconds=60)
 def add_venues(event_data: VenuesSchema, request: Request, response: Response, db: Session = Depends(get_db), user_id: int = Depends(get_authenticated_user)):
     # Sanitize inputs
     try:
@@ -59,8 +61,8 @@ def add_venues(event_data: VenuesSchema, request: Request, response: Response, d
         db.commit()
         db.refresh(new_venue)
 
-        # Invalidate venue cache (delete all venue-related cache keys)
-        cache.delete_pattern("venues:*")
+        # Invalidate venue cache (only this venue)
+        cache.delete_venue_cache(new_venue.venue_id)
         logger.info(f"Cache invalidated after venue creation: {new_venue.venue_id}")
 
         return {

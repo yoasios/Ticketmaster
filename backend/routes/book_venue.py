@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from sqlalchemy.exc import IntegrityError
@@ -11,6 +11,7 @@ from backend.models.user_data import User
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
 from backend.security.input_sanitizer import sanitizer
+from backend.security.rate_limiter import rate_limit, get_client_ip
 import logging
 
 logger = logging.getLogger(__name__)
@@ -20,8 +21,10 @@ router = APIRouter()
 
 
 @router.post("/book_venue")
+@rate_limit(get_client_ip, max_requests=20, window_seconds=60)
 def book_venue(
     booking_data: BookingInput,
+    request: Request,
     db: Session = Depends(get_db),
     user_id: int = Depends(get_authenticated_user)
 ):
@@ -63,19 +66,44 @@ def book_venue(
     if venue.status != "active":
         raise HTTPException(status_code=400, detail="Venue is not available for booking")
 
-    # Step 4: Atomically check and mark venue as booked (Redis-based real-time availability)
+    # Step 3.5: Check if user is trying to book their own venue
+    if venue.user_id == user_id:
+        raise HTTPException(
+            status_code=403,
+            detail="You cannot book a venue that you own"
+        )
+
+    # Step 4: Calculate event end time for Redis lock TTL
+    # Event end time = booking date + entry time + duration
+    booking_date = datetime.fromisoformat(booking_data.date)
+    entry_datetime = datetime.fromisoformat(booking_data.entry_time)
+    
+    # Handle timezone - booking_date may be naive or aware
+    if booking_date.tzinfo is None:
+        booking_date = booking_date.replace(tzinfo=timezone.utc)
+    if entry_datetime.tzinfo is None:
+        entry_datetime = entry_datetime.replace(tzinfo=timezone.utc)
+    
+    # Combine date and entry time, then add duration
+    event_start = booking_date.replace(
+        hour=entry_datetime.hour,
+        minute=entry_datetime.minute,
+        second=entry_datetime.second
+    )
+    event_end_time = event_start + timedelta(hours=booking_data.how_long)
+
+    # Step 5: Atomically check and mark venue as booked (Redis-based real-time availability)
     # This prevents race conditions - venue is checked and booked in a single atomic operation
-    booking_success = cache.try_book_venue_atomic(booking_data.venue_id, booking_data.how_long)
+    # Now uses event_end_time for correct TTL calculation
+    booking_success = cache.try_book_venue_atomic(booking_data.venue_id, event_end_time)
     if not booking_success:
         raise HTTPException(
             status_code=409,
             detail="Venue is currently booked and unavailable. Please try again later or choose a different date."
         )
 
-    # Step 5: Check for existing confirmed bookings (with 6-day gap rule)
-    booking_date = datetime.fromisoformat(booking_data.date).date()
-    booking_datetime = datetime.fromisoformat(booking_data.date)
-    entry_datetime = datetime.fromisoformat(booking_data.entry_time)
+    # Step 6: Check for existing confirmed bookings (with 6-day gap rule and time overlap check)
+    # booking_date and entry_datetime already calculated above
 
     # Check for existing confirmed bookings (6-day gap rule)
     existing_bookings = db.query(BookingModel).filter(
@@ -84,7 +112,7 @@ def book_venue(
             BookingModel.status == "confirmed"
         )
     ).all()
-    
+
 
     for existing in existing_bookings:
         # Calculate the gap between the existing booking date and new booking date
@@ -97,6 +125,22 @@ def book_venue(
                 status_code=409,
                 detail=f"Venue is already booked on {existing_date}. New booking must be at least 6 days away from existing bookings. Current gap: {date_gap} day(s)."
             )
+
+        # Time overlap check: prevent overlapping bookings on the same date
+        if booking_date == existing_date:
+            existing_start = existing.entry_time
+            existing_end = existing.entry_time + timedelta(hours=existing.how_long)
+            new_start = entry_datetime
+            new_end = entry_datetime + timedelta(hours=booking_data.how_long)
+
+            # Check for time overlap
+            if (new_start < existing_end) and (new_end > existing_start):
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Venue is already booked during this time period on {booking_date}. "
+                          f"Existing booking: {existing_start.strftime('%H:%M')} - {existing_end.strftime('%H:%M')}, "
+                          f"Requested: {new_start.strftime('%H:%M')} - {new_end.strftime('%H:%M')}"
+                )
 
     # Step 6: Validate attendee limit against venue capacity
     if booking_data.how_many_people is not None:
@@ -201,8 +245,8 @@ def book_venue(
         db.refresh(new_booking)
         logger.info(f"Booking created successfully: Booking ID {new_booking.book_id} for Venue {venue.name} by User {user.username}")
 
-        # Note: Redis booking key was already set atomically in Step 4 before database transaction
-        # If database commit fails, the rollback handler should clear the Redis key
+        # Invalidate booking cache
+        cache.delete_booking_cache(new_booking.book_id)
 
         return {
             "message": "Venue booked successfully",

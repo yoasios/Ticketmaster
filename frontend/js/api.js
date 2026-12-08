@@ -21,6 +21,8 @@ function extractMessage(payload, status) {
     }
   }
   if (typeof payload === "string" && payload.trim() && payload.length < 200) return payload;
+  if (status === 404) return "Resource not found. Please check your request and try again.";
+  if (status === 500) return "Server error. Please try again later.";
   return `Request failed (HTTP ${status}).`;
 }
 

@@ -1,5 +1,8 @@
 import asyncio
 import httpx
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from datetime import datetime, timedelta
 from sqlalchemy import create_engine, text
 from backend.utility.database import DATABASE_URL

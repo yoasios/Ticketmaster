@@ -154,7 +154,7 @@ async function loadVenueBookings(venueId) {
 
   try {
     const data = await Api.venueBookings(venueId);
-    const bookings = Array.isArray(data) ? data : [];
+    const bookings = Array.isArray(data && data.bookings) ? data.bookings : (Array.isArray(data) ? data : []);
 
     if (!bookings.length) {
       bookingsSection.hidden = true;

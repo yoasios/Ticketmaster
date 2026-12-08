@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from backend.utility.database import get_db
@@ -7,6 +7,7 @@ from backend.models.book_venue import book_venue as BookingModel
 from backend.models.venues_data import venues as VenuesModel
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
+from backend.security.rate_limiter import rate_limit, get_client_ip
 from datetime import datetime, timezone, timedelta
 import logging
 
@@ -16,9 +17,11 @@ router = APIRouter()
 
 
 @router.put("/replace_seat/{participant_id}")
+@rate_limit(get_client_ip, max_requests=30, window_seconds=60)
 def replace_seat(
     participant_id: int,
     seat_data: dict,
+    request: Request,
     db: Session = Depends(get_db),
     user_id: int = Depends(get_authenticated_user)
 ):
@@ -26,11 +29,12 @@ def replace_seat(
     Replace a seat booking with a different seat (atomic operation)
     Cancels old seat and books new seat in a single transaction
     """
-    # Verify user owns the current seat booking
+    # Verify user owns the current seat booking WITH ROW LOCK
+    # Use with_for_update to lock the row for the duration of the transaction
     current_seat = db.query(SeatBooking).filter(
         SeatBooking.participant_id == participant_id,
         SeatBooking.user_id == user_id
-    ).first()
+    ).with_for_update().first()
 
     if not current_seat:
         raise HTTPException(status_code=404, detail="Seat booking not found")
@@ -110,16 +114,10 @@ def replace_seat(
     else:
         event_end_time = booking.date + timedelta(hours=booking.how_long)
 
-    # Atomic transaction: cancel old seat, book new seat
+    # Atomic transaction: lock new seat FIRST, then unlock old seat
+    # This prevents the race condition where old seat is unlocked but new seat lock fails
     try:
-        # Unlock old seat in Redis
-        cache.unlock_seat(current_seat.book_id, current_seat.seat_number, current_seat.seat_section)
-
-        # Mark old seat as cancelled
-        current_seat.status = "cancelled"
-        current_seat.cancelled_at = datetime.now(timezone.utc)
-
-        # Lock new seat in Redis
+        # Step 1: Lock new seat in Redis (do this BEFORE unlocking old seat)
         seat_locked = cache.lock_seat(
             book_id=current_seat.book_id,
             seat_number=new_number,
@@ -133,6 +131,18 @@ def replace_seat(
                 status_code=409,
                 detail=f"Seat {new_number} in {new_section} section is currently being booked by another user. Please try again."
             )
+
+        # Step 2: Mark old seat as cancelled in database
+        current_seat.status = "cancelled"
+        current_seat.cancelled_at = datetime.now(timezone.utc)
+
+        # Step 3: Unlock old seat in Redis (now that new seat is locked)
+        cache.unlock_seat(
+            current_seat.book_id, 
+            current_seat.seat_number, 
+            current_seat.seat_section,
+            user_id=user_id  # Verify ownership during unlock
+        )
 
         # Determine seat price
         seat_price = seat_data.get("seat_price")
@@ -177,7 +187,7 @@ def replace_seat(
 
     except HTTPException:
         db.rollback()
-        # Re-lock old seat if transaction failed
+        # Re-lock old seat if transaction failed (undo the unlock we did)
         cache.lock_seat(
             book_id=current_seat.book_id,
             seat_number=current_seat.seat_number,
@@ -185,8 +195,29 @@ def replace_seat(
             user_id=user_id,
             expires_at=event_end_time
         )
+        # Unlock new seat since we won't be using it
+        cache.unlock_seat(
+            current_seat.book_id,
+            new_number,
+            new_section,
+            user_id=user_id
+        )
         raise
     except Exception as e:
         db.rollback()
         logger.error(f"Failed to replace seat: {str(e)}")
+        # Attempt to restore original state
+        cache.lock_seat(
+            book_id=current_seat.book_id,
+            seat_number=current_seat.seat_number,
+            seat_section=current_seat.seat_section,
+            user_id=user_id,
+            expires_at=event_end_time
+        )
+        cache.unlock_seat(
+            current_seat.book_id,
+            new_number,
+            new_section,
+            user_id=user_id
+        )
         raise HTTPException(status_code=500, detail=f"Failed to replace seat: {str(e)}")

@@ -1,6 +1,7 @@
 from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from backend.utility.database import Base
+from datetime import datetime, timezone
 
 class book_venue(Base):
     __tablename__ = "book_venue"
@@ -19,7 +20,7 @@ class book_venue(Base):
     how_many_people = Column(Integer, nullable=True)
     total_price = Column(Float, nullable=False)
     status = Column(String, default="confirmed")  # confirmed, cancelled, completed
-    created_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     
     # Section pricing fields (optional)
     front_seat_price = Column(Float, nullable=True)

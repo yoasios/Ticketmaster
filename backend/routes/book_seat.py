@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 from sqlalchemy.exc import IntegrityError
@@ -11,6 +11,7 @@ from backend.models.venues_data import venues as VenuesModel
 from backend.models.user_data import User
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
+from backend.security.rate_limiter import rate_limit, get_client_ip
 import logging
 
 logger = logging.getLogger(__name__)
@@ -19,8 +20,10 @@ router = APIRouter()
 
 
 @router.post("/book_seat")
+@rate_limit(get_client_ip, max_requests=50, window_seconds=60)
 def book_seat(
     seat_data: SeatBookingInput,
+    request: Request,
     db: Session = Depends(get_db),
     user_id: int = Depends(get_authenticated_user)
 ):
@@ -41,22 +44,19 @@ def book_seat(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    # Step 2: Check if user's account is at least 5 days old (same as venue booking)
-    # TEMPORARILY DISABLED FOR TESTING
-    # Handle timezone - user.created_at may be offset-naive or offset-aware
-    # if user.created_at.tzinfo is None:
-    #     # Naive datetime - treat as UTC
-    #     account_age = datetime.now(timezone.utc) - user.created_at.replace(tzinfo=timezone.utc)
-    # else:
-    #     # Aware datetime - calculate difference directly
-    #     account_age = datetime.now(timezone.utc) - user.created_at
-    # 
-    # if account_age < timedelta(days=5):
-    #     days_remaining = (timedelta(days=5) - account_age).days
-    #     raise HTTPException(
-    #         status_code=403,
-    #         detail=f"Your account must be at least 5 days old to book seats. {days_remaining} day(s) remaining."
-    #     )
+    if user.created_at.tzinfo is None:
+        # Naive datetime - treat as UTC
+        account_age = datetime.now(timezone.utc) - user.created_at.replace(tzinfo=timezone.utc)
+    else:
+        # Aware datetime - calculate difference directly
+        account_age = datetime.now(timezone.utc) - user.created_at
+
+    if account_age < timedelta(days=5):
+        days_remaining = (timedelta(days=5) - account_age).days
+        raise HTTPException(
+            status_code=403,
+            detail=f"Your account must be at least 5 days old to book seats. {days_remaining} day(s) remaining."
+        )
 
     # Step 3: Verify booking exists and is confirmed
     booking = db.query(BookingModel).filter(BookingModel.book_id == seat_data.book_id).first()

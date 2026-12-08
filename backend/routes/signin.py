@@ -6,16 +6,13 @@ from backend.models.user_data import User
 from backend.auth.hash import hash_password
 from backend.auth.auth import encode_token, set_cookie
 from backend.security.input_sanitizer import sanitizer
-from backend.security.rate_limiter import rate_limiter, get_client_ip
+from backend.security.rate_limiter import rate_limit, get_client_ip
 
 router = APIRouter()
 
 @router.post("/signin")
+@rate_limit(get_client_ip, max_requests=3, window_seconds=60)
 def signin(users: UserSignIn, response: Response, request: Request, db: Session = Depends(get_db)):
-    # Rate limiting by IP
-    client_ip = get_client_ip(request)
-    if not rate_limiter.is_allowed(f"signin:{client_ip}"):
-        raise HTTPException(429, "Too many registration attempts. Please try again later.")
 
     # Sanitize inputs
     try:
