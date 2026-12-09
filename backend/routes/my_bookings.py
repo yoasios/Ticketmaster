@@ -33,6 +33,8 @@ def get_my_bookings(
             "duration_hours": booking.how_long,
             "how_many_people": booking.how_many_people,
             "status": booking.status,
+            "venue_id": venue.venue_id if venue else None,
+            "venue_max_capacity": venue.max_capacity if venue else None,
             "venue_price_per_hour": venue.price_per_hour if venue else None
         })
 

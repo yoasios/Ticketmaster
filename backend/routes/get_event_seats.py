@@ -6,6 +6,7 @@ from backend.models.book_venue import book_venue as BookingModel
 from backend.models.venues_data import venues as VenuesModel
 from backend.models.user_data import User
 from backend.auth.auth import get_authenticated_user
+from datetime import datetime
 import logging
 
 logger = logging.getLogger(__name__)
@@ -35,6 +36,10 @@ def get_event_seats(
     # Get all seat bookings for this event
     seat_bookings = db.query(SeatBooking).filter(SeatBooking.book_id == book_id).all()
 
+    host = db.query(User).filter(User.id == booking.user_id).first()
+    today = datetime.now().date()
+    event_date = booking.date.date() if booking.date else None
+
     result = []
     for seat in seat_bookings:
         user = db.query(User).filter(User.id == seat.user_id).first()
@@ -55,12 +60,25 @@ def get_event_seats(
         "total_seats_booked": len([s for s in seat_bookings if s.status == "booked"]),
         "seat_bookings": result,
         "event_info": {
+            "event_id": booking.book_id,
             "event_name": booking.name_event,
+            "event_description": booking.description,
+            "status": booking.status,
+            "how_many_people": booking.how_many_people,
+            "total_price": booking.total_price,
+            "venue_id": venue.venue_id,
             "venue_name": venue.name,
+            "venue_location": venue.location,
+            "venue_category": venue.category,
+            "venue_status": venue.status,
             "venue_max_capacity": venue.max_capacity,
+            "venue_price_per_hour": venue.price_per_hour,
             "front_seats": venue.front_seats,
             "middle_seats": venue.middle_seats,
             "back_seats": venue.back_seats,
+            "host_id": host.id if host else None,
+            "host_name": host.username if host else "Unknown",
+            "is_upcoming": event_date is not None and event_date >= today,
             "date": booking.date.strftime("%Y-%m-%d") if booking.date else None,
             "entry_time": booking.entry_time.strftime("%Y-%m-%d %H:%M:%S") if booking.entry_time else None,
             "duration_hours": booking.how_long,

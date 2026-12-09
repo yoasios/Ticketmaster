@@ -6,6 +6,15 @@
 **Repository:** Ticketmaster  
 **Technology Stack:** FastAPI, SQLAlchemy, SQLite, Redis, Vanilla JS
 
+> **Post-Audit Updates (2026-12-09):** Changes made after this audit:
+> - **Cancelled-slot reuse fixed** — `book_venue`, `book_seat`, and `replace_seat` reactivate cancelled rows in place, so unique constraints no longer make cancelled slots permanently unbookable.
+> - **Event cancel cascades** — `cancel_booking` cancels all `booked` seat bookings and releases their Redis locks (previously seat rows stayed `booked` forever).
+> - **Enum Redis-key bug fixed** — `seat_section` values are normalized via `.value` before building Redis keys; the old `SeatSection.MIDDLE` format meant unlocks silently failed and cancelled seats remained "busy" until event end.
+> - **Stale-lock self-healing** — lock values store `user_id:unix_timestamp`; seat locks >120s with a free DB seat and venue locks with zero confirmed bookings are force-cleared and retried once.
+> - **WebSocket notifications** — new `/ws/notifications` endpoint with Redis pub/sub fan-out (`notify:user:{id}`), load-balancer safe without sticky sessions; local fallback if Redis is down. Notifications emitted on venue booking, seat booking/cancel/replace, and event cancel (all seat holders notified).
+> - **Frontend overhaul** — GitHub-style facet navigation, events search/filter bar (category, location, date, price), fully clickable cards, `event-detail.html`, notification bell + toasts on all authenticated pages.
+> - **Dependency note** — `websockets` added to `others/requirements`; required for the WS endpoint (uvicorn returns 404 on upgrades without it).
+
 ---
 
 ## Executive Summary

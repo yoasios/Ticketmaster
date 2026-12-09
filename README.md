@@ -19,7 +19,11 @@ A comprehensive venue and event booking system with seat-level reservations, bui
 - **Concurrency Protection**: Production-level handling of concurrent operations
 - **Account Age Validation**: 5-day account age requirement for bookings
 - **Input Sanitization**: XSS and SQL injection prevention
-- **Rate Limiting**: Redis-based rate limiting for API endpoints
+- **Rate Limiting**: Redis-based rate limiting on auth endpoints
+- **Real-Time Notifications**: WebSocket push notifications backed by Redis pub/sub (works behind load balancers, no sticky sessions)
+- **Events Discovery**: Search + filter bar (text, category, location, date, price range) with clickable facet metadata and fully clickable cards
+- **Cancelled-Slot Reactivation**: Cancelled bookings/seats can be rebooked — the cancelled row is reactivated instead of violating unique constraints
+- **Stale Lock Recovery**: Orphaned Redis locks (from crashes or the pre-fix enum-key bug) are detected and self-healed on booking attempts
 
 ## 🛠 Tech Stack
 
@@ -28,7 +32,8 @@ A comprehensive venue and event booking system with seat-level reservations, bui
 - **FastAPI** - Modern web framework with automatic OpenAPI documentation
 - **SQLAlchemy** - ORM for database operations
 - **SQLite** - Database (can be switched to PostgreSQL/MySQL)
-- **Redis** - Caching and distributed locking
+- **Redis** - Caching, distributed locking, and pub/sub for notifications
+- **WebSockets** (`websockets` package) - Real-time notification delivery
 - **Pydantic** - Data validation with automatic type conversion
 - **Passlib/Bcrypt** - Password hashing with salt
 
@@ -66,6 +71,8 @@ source venv/bin/activate
 ```bash
 pip install -r others/requirements
 ```
+
+> **Note:** The requirements file includes `websockets`, which is required for the `/ws/notifications` endpoint. Without it, uvicorn treats WebSocket upgrades as plain HTTP (404). If you installed dependencies before this feature, run `pip install websockets`.
 
 4. **Install Redis (optional but recommended)**
 ```bash
@@ -138,7 +145,9 @@ Ticketmaster/
 │   │   ├── update_event.py
 │   │   ├── update_your_venues.py
 │   │   ├── venue_bookings.py
-│   │   └── view_your_venues.py
+│   │   ├── view_your_venues.py
+│   │   └── ws_notifications.py   # WebSocket notification endpoint
+│   ├── notifications.py          # Notification manager (Redis pub/sub fan-out)
 │   ├── schemas/                 # Pydantic schemas
 │   │   ├── bookin_input.py
 │   │   ├── seat_booking_input.py
@@ -156,20 +165,29 @@ Ticketmaster/
 │       └── database.py          # Database connection
 ├── frontend/
 │   ├── css/
-│   │   └── style.css            # Main stylesheet
+│   │   ├── base.css              # Reset, variables, typography
+│   │   ├── components.css        # Cards, buttons, forms, badges
+│   │   ├── effects.css           # Animations, transitions, toasts
+│   │   ├── style.css             # Layout and page styles
+│   │   └── themes.css            # Neon theme definitions
 │   ├── js/
 │   │   ├── api.js               # API calls
 │   │   ├── auth.js              # Authentication
 │   │   ├── bookings.js          # Booking logic
 │   │   ├── config.js            # Configuration
-│   │   ├── events.js            # Events page logic
+│   │   ├── event-detail.js      # Event detail page logic
+│   │   ├── events.js            # Events page logic (filters, facets)
 │   │   ├── main.js              # Page initialization
+│   │   ├── notifications.js     # WebSocket client, bell, toasts
+│   │   ├── owner.js             # Venue owner page logic
 │   │   ├── seats.js             # Seat booking logic
+│   │   ├── theme.js             # Theme switching
 │   │   ├── utils.js             # Utility functions
 │   │   └── venues.js            # Venue logic
 │   ├── book-seats.html          # Seat booking page
+│   ├── event-detail.html        # Event detail page
 │   ├── event-seats.html         # View event seats
-│   ├── explore-events.html      # Browse events
+│   ├── explore-events.html      # Browse events (search + filters)
 │   ├── index.html               # Home page (browse venues)
 │   ├── login.html               # Login page
 │   ├── my-bookings.html         # User's bookings
@@ -264,7 +282,7 @@ Ticketmaster/
 
 **Purpose**: Stores event bookings. Links users to venues for specific dates/times.
 
-**Unique Constraint**: `unique_booking_per_user_venue_date` on (venue_id, user_id, date) - prevents same user from booking same venue on same date.
+**Unique Constraint**: `unique_booking_per_user_venue_date` on (venue_id, user_id, date) - prevents same user from booking same venue on same date. If the existing row is cancelled, `book_venue` reactivates it in place (same `book_id`) so the slot can be rebooked.
 
 **Business Rules**:
 - Total price calculated by backend based on venue price per hour × duration
@@ -295,9 +313,9 @@ Ticketmaster/
 
 **Purpose**: Stores individual seat reservations for events.
 
-**Unique Constraint**: `unique_seat_per_booking` on (book_id, seat_number, seat_section) - prevents double booking same seat.
+**Unique Constraint**: `unique_seat_per_booking` on (book_id, seat_number, seat_section) - prevents double booking same seat. Cancelled rows keep their slot, so `book_seat`/`replace_seat` **reactivate** a cancelled row in place (same `participant_id`) instead of inserting — cancelled seats remain rebookable.
 
-**Cascade Delete**: If booking is cancelled/deleted, all associated seat bookings are automatically deleted.
+**Cascade Delete**: If the booking row itself is deleted, all associated seat bookings are automatically deleted.
 
 **Business Rules**:
 - `expires_at` set to event end time (booking.date + booking.how_long)
@@ -898,9 +916,11 @@ Ticketmaster/
 2. HTTP 404 if not found or user doesn't own it
 3. Validate status is "confirmed" → HTTP 400 if not
 4. Update status to "cancelled"
-5. Clear Redis booking status to make venue immediately available
-6. Commit transaction
-7. Return success message
+5. Cascade-cancel all "booked" seat bookings for this event (status → "cancelled")
+6. Clear Redis booking status and all seat locks for this booking
+7. Commit transaction
+8. Notify venue owner and every seat holder via WebSocket
+9. Return success message
 
 **Error Handling**:
 - **404 Not Found**: Booking not found or user doesn't own it
@@ -915,14 +935,15 @@ Ticketmaster/
 ```
 
 **Advanced Features**:
-- CASCADE delete automatically cancels all associated seat bookings
+- Seat bookings are cascade-cancelled (status → "cancelled", not deleted) so rebooking works correctly
 - Redis unlock makes venue immediately available for rebooking
 - Atomic transaction ensures consistency
 
 **Side Effects**:
-- All seat bookings for this event are automatically deleted (CASCADE delete)
+- All "booked" seat bookings for this event are set to "cancelled"
 - Redis seat locks for this booking are released
 - Venue becomes immediately available for new bookings
+- WebSocket notifications sent to the venue owner and all seat holders
 
 ---
 
@@ -1116,10 +1137,12 @@ Ticketmaster/
     - Check booking section pricing (front_seat_price, middle_seat_price, back_seat_price)
     - Default to 0.0 if no pricing set
 13. **Create seat booking (atomic transaction)**:
-    - Insert SeatBooking record
+    - If a cancelled row exists for this seat, reactivate it (status → "booked", clear cancelled_at) — preserves `participant_id` and satisfies the unique constraint
+    - Otherwise insert a new SeatBooking record
     - Commit transaction
     - On IntegrityError (duplicate): rollback, unlock Redis, HTTP 409
     - On Exception: rollback, unlock Redis, HTTP 500
+14. **Notify** the booker and the event host via WebSocket (`seat_booked`)
 
 **Error Handling**:
 - **403 Forbidden**: Account too young (< 5 days)
@@ -1309,8 +1332,9 @@ Ticketmaster/
 - Atomic transaction ensures consistency
 
 **Side Effects**:
-- Redis lock for this seat is released
-- Seat becomes immediately available for other users to book
+- Redis lock for this seat is released (key normalized via `seat_section.value` — fixes the enum-key bug that left locks stuck)
+- Seat becomes immediately available for other users to book — a cancelled row is reactivated on rebook
+- Event host receives a `seat_cancelled` WebSocket notification
 
 ---
 
@@ -1451,6 +1475,38 @@ Ticketmaster/
 
 ---
 
+### WebSocket Endpoints
+
+#### WS `/ws/notifications` - Real-Time Notifications
+**File**: `backend/routes/ws_notifications.py`
+
+**Purpose**: Push real-time notifications to the authenticated user (seat booked, seat cancelled, seat replaced, venue booked, booking cancelled).
+
+**Authentication**: JWT/session cookie (same auth cookie as REST endpoints). Unauthenticated connections are closed with code `4401`. The frontend `js/notifications.js` handles reconnect with backoff.
+
+**Protocol**:
+- Client connects to `ws://<host>/ws/notifications`
+- Server sends JSON messages: `{"type": "...", "title": "...", "message": "...", "url": "...", "timestamp": "..."}`
+- Server sends periodic ping frames; client responds with pong
+- Notification types: `booking_confirmed`, `venue_booking`, `seat_booked`, `seat_cancelled`, `seat_replaced`, `booking_cancelled`
+
+**Load-Balancer Safe Design** (`backend/notifications.py`):
+- `notify_user(user_id, payload)` publishes to Redis channel `notify:user:{user_id}`
+- Every app instance runs an async pub/sub listener that fans messages out to its **local** connected sockets
+- Works behind a load balancer with **no sticky sessions** — the user's socket may live on any instance
+- Falls back to local-only delivery if Redis is unavailable
+
+**Emitted on**:
+| Route | Recipient(s) | Type |
+|---|---|---|
+| `POST /book_venue` | Booker + venue owner | `booking_confirmed` / `venue_booking` |
+| `POST /book_seat` | Booker + event host | `seat_booked` |
+| `PUT /cancel_seat_booking` | Event host | `seat_cancelled` |
+| `PUT /replace_seat` | Seat owner + event host | `seat_replaced` |
+| `PUT /cancel_booking` | Venue owner + all seat holders | `booking_cancelled` |
+
+---
+
 ## 🔐 Security Features
 
 ### Authentication Security
@@ -1538,6 +1594,9 @@ Ticketmaster/
 
 **Unlocking**: Manual unlock on cancellation or automatic expiration at event end
 
+**Stale-Lock Recovery**:
+- If the atomic venue lock fails, `book_venue` checks whether the venue has **any** confirmed bookings — if none, the Redis lock is orphaned (left by a cancelled booking or a crash), so it is cleared and the booking retried once
+
 **Failure Handling**:
 - If Redis down, allow booking (fail open)
 - Relies on database unique constraint as backup
@@ -1561,9 +1620,15 @@ ttl_seconds = (event_end_time - datetime.now(timezone.utc)).total_seconds()
 
 **Unlocking**: Manual unlock on cancellation or automatic expiration at event end
 
+**Lock Value & Stale Recovery**:
+- Lock values store `user_id:unix_timestamp` so locks have an age; `unlock_seat` verifies ownership via the `user_id` prefix (backward compatible with old values)
+- `is_seat_lock_stale()` reports locks older than 120s; `book_seat`/`replace_seat` force-clear a stale lock (`force_unlock_seat`) and retry **once** when the DB shows the seat free — self-heals locks orphaned by crashes
+- `seat_section` is normalized via `.value` before building keys — SQLAlchemy enums stringify as `SeatSection.MIDDLE`, which previously produced keys that never matched on unlock (root cause of "cancelled seats stay busy")
+
 **Failure Handling**:
 - If Redis down, allow booking (fail open)
 - Relies on database unique constraint as backup
+- Cancelled `seat_bookings` rows are **reactivated** (not duplicated) on rebook, preserving `participant_id`
 
 ### Seat Replacement Locking
 **Purpose**: Atomically replace seat without conflicts
@@ -2089,14 +2154,14 @@ python others/update_booking_prices.py
 **Purpose**: Browse events hosted by other users
 
 **Features**:
-- List of all events (excluding user's own)
-- Event venue and host information
-- Event date and time
-- "View seats" button (for 55+ venues)
-- "Book seat" button (for 55+ venues)
-- Upcoming/past event filtering
+- Search bar (event name, venue, location, host, description)
+- Filter bar: category, location, date, min/max price per hour
+- Facet metadata on cards (category, date, location) — clicking a facet filters the list and syncs the URL (`?location=`, `?category=`, `?q=`, etc.)
+- Fully clickable event cards → `event-detail.html?booking_id=...`
+- Upcoming/past/all event tabs
+- Live result count and "Clear filters" empty state
 
-**JavaScript**: `events.js` loads events, handles filters
+**JavaScript**: `events.js` loads events once, caches them, and filters client-side across all tabs
 
 ---
 
@@ -2180,6 +2245,31 @@ python others/update_booking_prices.py
 - "Cancel seat" button (for booked seats)
 
 **JavaScript**: `seats.js` loads user's seat bookings, handles actions
+
+---
+
+#### event-detail.html
+**Purpose**: View full details for a single event
+
+**Features**:
+- Event name, description, host, venue, date/time, duration, attendee limit, pricing breakdown
+- Status badges (CONFIRMED/CANCELLED, UPCOMING/PAST)
+- Drill-down links: location/category/date → filtered `explore-events.html`
+- Seat summary including cancelled seats
+- Contextual actions: Update event, Cancel booking, View seats, Book seats
+
+**JavaScript**: `event-detail.js` loads `GET /event_seats/{book_id}` and booking data
+
+---
+
+#### All authenticated pages
+**Purpose**: Real-time notifications
+
+**Features**:
+- Notification bell in the nav with unread badge
+- Dropdown panel with notification history
+- Auto-dismissing toasts; clicking a toast navigates to the related page
+- WebSocket client (`js/notifications.js`) with 5s reconnect backoff; stops retrying on auth close (4401)
 
 ---
 

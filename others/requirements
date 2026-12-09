@@ -8,3 +8,4 @@ bcrypt
 redis
 pyjwt
 aiofiles
+websockets

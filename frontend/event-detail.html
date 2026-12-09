@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Event – Venue Booker</title>
+  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("vb-theme")||"neon"}catch(e){document.documentElement.dataset.theme="neon"}</script>
+</head>
+<body data-page="event-detail">
+  <header id="site-header" class="site-header"></header>
+  <main class="container">
+    <p class="breadcrumb" id="event-breadcrumb"><a href="explore-events.html">Explore events</a></p>
+    <div id="page-alert" role="alert" aria-live="polite"></div>
+
+    <section id="event-detail" class="card pad" aria-live="polite">
+      <p class="muted">Loading event…</p>
+    </section>
+
+    <section id="event-seats-section" class="card pad" aria-labelledby="seats-title" hidden style="margin-top:20px">
+      <h2 id="seats-title">Seats</h2>
+      <div id="seats-summary"></div>
+      <div id="seats-list"></div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/event-detail.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/theme.js"></script>
+  <script src="js/notifications.js"></script>
+</body>
+</html>

@@ -37,17 +37,22 @@ async function loadMyVenues() {
 
 function myVenueItem(v) {
   const meta = (label, value) => h("div", {}, h("dt", {}, label), h("dd", {}, value === null || value === undefined ? "—" : String(value)));
+  const detailHref = `venue-detail.html?venue_id=${encodeURIComponent(v.venue_id)}`;
   return h("article", { class: "card item" },
     h("div", { class: "item-head" },
-      h("div", {}, h("h3", {}, v.name), h("p", { class: "muted" }, `${v.location || "—"} · ${v.category || "Uncategorized"}`)),
+      h("div", {},
+        h("h3", {}, h("a", { href: detailHref }, v.name)),
+        h("p", { class: "muted" }, `${v.location || "—"} · ${v.category || "Uncategorized"}`)),
       h("span", { class: `badge status-${v.status}` }, v.status)),
-    v.description ? h("p", {}, v.description) : null,
-    h("dl", { class: "meta" },
+    v.description ? h("p", { class: "desc" }, v.description) : null,
+    h("dl", { class: "meta compact" },
       meta("Price", `${formatMoney(v.price_per_hour)} / hr`),
       meta("Capacity", v.max_capacity),
-      meta("Front / middle / back", `${v.front_seats} / ${v.middle_seats} / ${v.back_seats}`),
-      meta("Venue ID", v.venue_id)),
+      meta("Front / middle / back", [v.front_seats, v.middle_seats, v.back_seats]
+        .map(n => n === null || n === undefined ? "—" : n).join(" / ")),
+      h("div", {}, h("dt", {}, "Venue ID"), h("dd", {}, h("a", { href: detailHref }, v.venue_id)))),
     h("div", { class: "row-actions" },
+      h("a", { class: "btn btn-outline btn-sm", href: detailHref }, "Public page"),
       h("button", { class: "btn btn-outline btn-sm", type: "button", onclick: () => openVenueForm(v) }, "Edit venue"),
       h("button", { class: "btn btn-outline btn-sm", type: "button", onclick: () => showVenueBookings(v) }, "View bookings")));
 }
@@ -141,7 +146,13 @@ async function showVenueBookings(v) {
     body.replaceChildren(h("div", { class: "table-wrap" }, h("table", {},
       h("thead", {}, h("tr", {}, head.map(t => h("th", { scope: "col" }, t)))),
       h("tbody", {}, rows.map(b => h("tr", {},
-        h("td", {}, b.booking_id), h("td", {}, b.booked_by), h("td", {}, b.event_name || "—"),
+        h("td", {}, b.booking_id
+          ? h("a", { href: `event-detail.html?booking_id=${b.booking_id}` }, b.booking_id)
+          : b.booking_id),
+        h("td", {}, b.booked_by),
+        h("td", {}, b.event_name
+          ? h("a", { href: `event-detail.html?booking_id=${b.booking_id}` }, b.event_name)
+          : "—"),
         h("td", {}, formatDate(b.date)), h("td", {}, formatTime(b.entry_time)),
         h("td", {}, b.duration_hours ?? "—"), h("td", {}, b.how_many_people ?? "—"),
         h("td", {}, formatMoney(b.total_price)),

@@ -13,7 +13,8 @@ const PAGE_INITS = {
   events: "initEventsPage",
   "seat-bookings": "initMySeatBookingsPage",
   "event-seats": "initEventSeatsPage",
-  "book-seats": "initBookSeatsPage"
+  "book-seats": "initBookSeatsPage",
+  "event-detail": "initEventDetailPage"
 };
 
 document.addEventListener("DOMContentLoaded", () => {

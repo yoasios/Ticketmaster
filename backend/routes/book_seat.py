@@ -12,6 +12,7 @@ from backend.models.user_data import User
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
 from backend.security.rate_limiter import rate_limit, get_client_ip
+from backend.notifications import notify_user
 import logging
 
 logger = logging.getLogger(__name__)
@@ -120,17 +121,18 @@ def book_seat(
             detail=f"Seat number {seat_data.seat_number} exceeds {seat_data.seat_section} section capacity ({section_seat_count} seats)"
         )
 
-    # Step 9: Strictly check if seat is already booked in database
-    existing_seat = db.query(SeatBooking).filter(
+    # Step 9: Check seat slot - a cancelled row still occupies the unique
+    # (book_id, seat_number, seat_section) slot, so it must be reactivated
+    # rather than inserted again.
+    existing_row = db.query(SeatBooking).filter(
         and_(
             SeatBooking.book_id == seat_data.book_id,
             SeatBooking.seat_number == seat_data.seat_number,
-            SeatBooking.seat_section == seat_data.seat_section,
-            SeatBooking.status == "booked"
+            SeatBooking.seat_section == seat_data.seat_section
         )
-    ).first()
+    ).with_for_update().first()
 
-    if existing_seat:
+    if existing_row and existing_row.status == "booked":
         raise HTTPException(
             status_code=409,
             detail=f"Seat {seat_data.seat_number} in {seat_data.seat_section} section is already booked for this event"
@@ -161,6 +163,25 @@ def book_seat(
     )
 
     if not seat_locked:
+        # Stale-lock recovery: the DB shows this seat is free, so a lock older
+        # than any booking transaction is orphaned (e.g. left behind by a
+        # cancelled booking or a crash). Clear it and retry once. The DB
+        # unique constraint still guards against true concurrent bookings.
+        if cache.is_seat_lock_stale(seat_data.book_id, seat_data.seat_number, seat_data.seat_section):
+            logger.warning(
+                f"Clearing stale seat lock: {seat_data.seat_section} {seat_data.seat_number} "
+                f"in booking {seat_data.book_id}"
+            )
+            cache.force_unlock_seat(seat_data.book_id, seat_data.seat_number, seat_data.seat_section)
+            seat_locked = cache.lock_seat(
+                book_id=seat_data.book_id,
+                seat_number=seat_data.seat_number,
+                seat_section=seat_data.seat_section,
+                user_id=user_id,
+                expires_at=event_end_time
+            )
+
+    if not seat_locked:
         raise HTTPException(
             status_code=409,
             detail=f"Seat {seat_data.seat_number} in {seat_data.seat_section} section is currently being booked by another user. Please try again."
@@ -178,20 +199,30 @@ def book_seat(
         else:
             seat_price = 0.0
 
-    # Step 13: Create seat booking (atomic transaction)
+    # Step 13: Create or reactivate the seat booking (atomic transaction)
     try:
-        new_seat_booking = SeatBooking(
-            book_id=seat_data.book_id,
-            user_id=user_id,
-            venue_id=booking.venue_id,
-            seat_number=seat_data.seat_number,
-            seat_section=seat_data.seat_section,
-            seat_price=seat_price,
-            status="booked",
-            expires_at=event_end_time
-        )
+        if existing_row is not None:
+            # Reactivate a previously cancelled seat booking in place
+            existing_row.user_id = user_id
+            existing_row.venue_id = booking.venue_id
+            existing_row.seat_price = seat_price
+            existing_row.status = "booked"
+            existing_row.booked_at = datetime.now(timezone.utc)
+            existing_row.expires_at = event_end_time
+            new_seat_booking = existing_row
+        else:
+            new_seat_booking = SeatBooking(
+                book_id=seat_data.book_id,
+                user_id=user_id,
+                venue_id=booking.venue_id,
+                seat_number=seat_data.seat_number,
+                seat_section=seat_data.seat_section,
+                seat_price=seat_price,
+                status="booked",
+                expires_at=event_end_time
+            )
+            db.add(new_seat_booking)
 
-        db.add(new_seat_booking)
         db.commit()
         db.refresh(new_seat_booking)
 
@@ -199,6 +230,21 @@ def book_seat(
             f"Seat booked successfully: Seat {seat_data.seat_number} ({seat_data.seat_section}) "
             f"for Booking {seat_data.book_id} by User {user.username}, expires at {event_end_time.isoformat()}"
         )
+
+        seat_desc = f"Seat {seat_data.seat_number} ({seat_data.seat_section}) for \"{booking.name_event or 'Untitled event'}\""
+        notify_user(
+            user_id, "seat_booked", "Seat booked",
+            seat_desc,
+            link=f"event-seats.html?booking_id={seat_data.book_id}",
+            data={"booking_id": seat_data.book_id, "seat_number": seat_data.seat_number}
+        )
+        if booking.user_id and booking.user_id != user_id:
+            notify_user(
+                booking.user_id, "seat_booked", f"{user.username} booked a seat at your event",
+                f"{seat_desc} at {venue.name}",
+                link=f"event-detail.html?booking_id={seat_data.book_id}",
+                data={"booking_id": seat_data.book_id, "seat_number": seat_data.seat_number}
+            )
 
         return {
             "message": "Seat booked successfully",

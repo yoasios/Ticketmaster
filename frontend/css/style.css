@@ -1,7 +1,6 @@
 /* Venue Booker — NIGHT GRID skin.
-   Aggregates the modular stylesheets. Order matters: base → components → effects → themes → micro. */
-@import url("base.css");
-@import url("components.css");
-@import url("effects.css");
-@import url("themes.css");
-@import url("micro.css");
+   Aggregates the modular stylesheets. Order matters: base → components → effects → themes. */
+@import url("base.css?v=5");
+@import url("components.css?v=5");
+@import url("effects.css?v=5");
+@import url("themes.css?v=5");

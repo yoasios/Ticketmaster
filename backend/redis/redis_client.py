@@ -5,6 +5,17 @@ from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
+
+def _seat_section_value(seat_section) -> str:
+    """Normalize seat_section to its string value.
+
+    Callers may pass the SeatSection enum (whose str() is 'SeatSection.MIDDLE')
+    or a plain string ('middle'). Using the raw object in an f-string key
+    produces a different Redis key and silently breaks lock/unlock matching.
+    """
+    return getattr(seat_section, "value", seat_section)
+
+
 class RedisCache:
     """Redis cache with graceful fallback to database"""
     
@@ -143,6 +154,29 @@ class RedisCache:
         except Exception as e:
             logger.warning(f"Failed to set venue {venue_id} as booked: {e}")
 
+    def is_seat_lock_stale(self, book_id: int, seat_number: int, seat_section: str, max_age_seconds: int = 120) -> bool:
+        """
+        Check whether a seat lock is stale: it exists but was created longer ago
+        than any booking transaction could take. Locks without a timestamp
+        (legacy format) are treated as stale. Returns False if no lock exists.
+        """
+        if not self.enabled:
+            return False
+        try:
+            key = f"seat:{book_id}:{_seat_section_value(seat_section)}:{seat_number}"
+            value = self.redis.get(key)
+            if value is None:
+                return False
+            try:
+                ts = int(str(value).rsplit(":", 1)[1])
+                age = datetime.now(timezone.utc).timestamp() - ts
+                return age > max_age_seconds
+            except (ValueError, IndexError):
+                return True  # legacy/unparseable lock value -> treat as stale
+        except Exception as e:
+            logger.warning(f"Failed to check seat lock staleness: {e}")
+            return False
+
     def is_venue_booked(self, venue_id: int) -> bool:
         """Check if venue is currently booked (Redis key exists)"""
         if not self.enabled:
@@ -218,7 +252,7 @@ class RedisCache:
             return False  # FAIL CLOSED - reject booking if Redis is down
 
         try:
-            key = f"seat:{book_id}:{seat_section}:{seat_number}"
+            key = f"seat:{book_id}:{_seat_section_value(seat_section)}:{seat_number}"
             ttl_seconds = int((expires_at - datetime.now(timezone.utc)).total_seconds())
 
             if ttl_seconds <= 0:
@@ -226,8 +260,9 @@ class RedisCache:
                 return False
 
             # Use SET with EX option for true atomicity (set+expire in one operation)
-            # Store user_id as value for ownership verification
-            was_locked = self.redis.set(key, str(user_id), ex=ttl_seconds, nx=True)
+            # Store "user_id:unix_ts" so stale locks can be identified by age
+            lock_value = f"{user_id}:{int(datetime.now(timezone.utc).timestamp())}"
+            was_locked = self.redis.set(key, lock_value, ex=ttl_seconds, nx=True)
 
             if was_locked:
                 logger.info(f"Seat {seat_number} ({seat_section}) locked for user {user_id} in booking {book_id}, expires in {ttl_seconds}s")
@@ -257,19 +292,22 @@ class RedisCache:
         if not self.enabled:
             return True  # If Redis is down, consider it unlocked (database is source of truth)
 
-        key = f"seat:{book_id}:{seat_section}:{seat_number}"
+        key = f"seat:{book_id}:{_seat_section_value(seat_section)}:{seat_number}"
         
         for attempt in range(retry_count):
             try:
                 # Verify ownership if user_id provided
+                # Lock value format is "user_id:unix_ts" (legacy values are plain user_id)
                 if user_id is not None:
                     current_owner = self.redis.get(key)
-                    if current_owner and current_owner != str(user_id):
-                        logger.warning(
-                            f"Unlock failed: seat {seat_number} ({seat_section}) owned by user {current_owner}, "
-                            f"not by requesting user {user_id}"
-                        )
-                        return False
+                    if current_owner:
+                        owner_id = str(current_owner).split(":", 1)[0]
+                        if owner_id != str(user_id):
+                            logger.warning(
+                                f"Unlock failed: seat {seat_number} ({seat_section}) owned by user {owner_id}, "
+                                f"not by requesting user {user_id}"
+                            )
+                            return False
                 
                 result = self.redis.delete(key)
                 if result > 0:
@@ -295,7 +333,7 @@ class RedisCache:
         if not self.enabled:
             return False  # If Redis is down, rely on database logic
         try:
-            key = f"seat:{book_id}:{seat_section}:{seat_number}"
+            key = f"seat:{book_id}:{_seat_section_value(seat_section)}:{seat_number}"
             return self.redis.exists(key) > 0
         except Exception as e:
             logger.warning(f"Failed to check seat lock for {seat_number} ({seat_section}) in booking {book_id}: {e}")
@@ -312,7 +350,7 @@ class RedisCache:
         try:
             cleaned = 0
             for seat_number in seat_numbers:
-                key = f"seat:{book_id}:{seat_section}:{seat_number}"
+                key = f"seat:{book_id}:{_seat_section_value(seat_section)}:{seat_number}"
                 if self.redis.exists(key) > 0:
                     # Check if this lock is valid by verifying the booking
                     # This is a heuristic - in production, you'd want a more robust check
@@ -331,7 +369,7 @@ class RedisCache:
         if not self.enabled:
             return
         try:
-            key = f"seat:{book_id}:{seat_section}:{seat_number}"
+            key = f"seat:{book_id}:{_seat_section_value(seat_section)}:{seat_number}"
             self.redis.delete(key)
             logger.warning(f"Force unlocked seat {seat_number} ({seat_section}) in booking {book_id}")
         except Exception as e:

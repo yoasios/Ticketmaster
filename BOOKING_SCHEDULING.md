@@ -183,6 +183,26 @@ cache.clear_venue_booking(venue_id)
    - Multiple users try to book same venue simultaneously
    - Only one should succeed (atomicity + Redis check)
 
+## Updates Since Initial Implementation (2026-12-09)
+
+### Cancelled slots are reactivatable
+- `book_venue` reactivates a cancelled `book_venue` row in place (same `book_id`) when the same user rebooks the same venue/date — the `UNIQUE(venue_id, user_id, date)` constraint previously made cancelled slots permanently unbookable (409).
+- `book_seat` and `replace_seat` do the same for `seat_bookings` rows (`UNIQUE(book_id, seat_number, seat_section)`), preserving `participant_id`.
+
+### Event cancellation cascades to seats
+- `cancel_booking` now sets all `booked` `seat_bookings` rows for the event to `cancelled` (previously they stayed `booked` forever) and releases their Redis locks.
+
+### Stale-lock self-healing
+- Redis lock values now store `user_id:unix_timestamp`; `unlock_seat` verifies ownership via the prefix.
+- `is_seat_lock_stale()` (>120s) lets `book_seat`/`replace_seat` force-clear orphaned locks and retry once when the DB shows the seat free.
+- `book_venue` clears an orphaned venue lock (zero confirmed bookings) and retries once.
+
+### Enum key bug fixed
+- `seat_section` is a SQLAlchemy enum; f-string keys produced `SeatSection.MIDDLE` instead of `middle`, so `cancel_seat_booking`/`replace_seat` never actually unlocked seats in Redis. All key builders now normalize via `.value` — this was the root cause of "cancelled seats still show busy".
+
+### Real-time notifications
+- All booking mutations emit WebSocket notifications via Redis pub/sub (`notify:user:{id}`) — see README "WebSocket Endpoints".
+
 ## Migration Notes
 
 - Database recreation required for unique constraint

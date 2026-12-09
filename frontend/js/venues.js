@@ -87,7 +87,23 @@ function renderVenues(data) {
 }
 
 function venueCard(v) {
-  return h("article", { class: "card venue-card" },
+  const detailHref = `venue.html?id=${encodeURIComponent(v.venue_id)}`;
+  return h("article", {
+    class: "card venue-card clickable",
+    tabindex: "0",
+    role: "link",
+    "aria-label": `Open venue: ${v.name || "Venue"}`,
+    onclick: ev => {
+      if (ev.target.closest("a,button,input,select,textarea,label,form")) return;
+      if (window.getSelection && window.getSelection().toString()) return;
+      location.href = detailHref;
+    },
+    onkeydown: ev => {
+      if (ev.key === "Enter" && !ev.target.closest("a,button,input,select,textarea")) {
+        location.href = detailHref;
+      }
+    }
+  },
     h("div", { class: "card-body" },
       h("span", { class: "badge" }, v.category || "Uncategorized"),
       h("h3", {}, h("a", { href: `venue.html?id=${encodeURIComponent(v.venue_id)}` }, v.name)),
@@ -95,8 +111,10 @@ function venueCard(v) {
       h("p", { class: "desc" }, v.description || ""),
       h("div", { class: "card-foot" },
         h("strong", {}, `${formatMoney(v.price_per_hour)} / hr`),
-        h("span", { class: "muted" }, `Up to ${v.max_capacity} guests`),
-        h("a", { class: "btn btn-outline btn-sm", href: `venue-detail.html?venue_id=${encodeURIComponent(v.venue_id)}` }, "View details"))));
+        h("span", { class: "muted" }, v.max_capacity ? `Up to ${v.max_capacity} guests` : "Capacity not listed"),
+        h("span", { class: "row-actions" },
+          h("a", { class: "btn btn-outline btn-sm", href: `venue-detail.html?venue_id=${encodeURIComponent(v.venue_id)}` }, "Details"),
+          h("a", { class: "btn btn-primary btn-sm", href: `venue.html?id=${encodeURIComponent(v.venue_id)}` }, "Book venue")))));
 }
 
 /* ---------- Venue detail page ---------- */
@@ -121,22 +139,44 @@ async function loadVenueDetail(venueId) {
     const venue = await Api.getVenue(venueId);
     renderVenueDetailNew(venue);
     loadVenueBookings(venueId);
+    setVenueBreadcrumb(venue);
   } catch (err) {
     detailSection.replaceChildren();
     notify(box, "error", err.message);
   }
 }
 
+function setVenueBreadcrumb(venue) {
+  const bc = $("#venue-breadcrumb");
+  if (!bc) return;
+  bc.replaceChildren(
+    h("a", { href: "index.html" }, "Browse venues"),
+    " / ",
+    h("span", { class: "current", "aria-current": "page" }, venue.name || "Venue"),
+    " / ",
+    h("a", { href: `venue.html?id=${encodeURIComponent(venue.venue_id)}` }, "Book this venue")
+  );
+}
+
 function renderVenueDetailNew(venue) {
   const meta = (label, value) => h("div", {}, h("dt", {}, label), h("dd", {}, value === null || value === undefined || value === "" ? "—" : String(value)));
+  const exploreLink = (label, params, text) =>
+    h("div", {}, h("dt", {}, label), h("dd", {},
+      h("a", { href: "explore-events.html?" + new URLSearchParams(params).toString() }, text)));
 
   const detailSection = $("#venue-detail");
   detailSection.replaceChildren(
-    h("h2", {}, venue.name),
+    h("div", { class: "item-head" },
+      h("h2", {}, venue.name),
+      h("a", { class: "btn btn-primary btn-sm", href: `venue.html?id=${encodeURIComponent(venue.venue_id)}` }, "Book this venue")),
     h("p", { class: "muted" }, venue.description || "No description"),
     h("dl", { class: "meta" },
-      meta("Location", venue.location),
-      meta("Category", venue.category),
+      venue.location
+        ? exploreLink("Location", { location: venue.location }, venue.location)
+        : meta("Location", null),
+      venue.category
+        ? exploreLink("Category", { category: venue.category }, venue.category)
+        : meta("Category", null),
       meta("Status", venue.status),
       meta("Price per hour", formatMoney(venue.price_per_hour)),
       meta("Max capacity", venue.max_capacity),
@@ -170,7 +210,9 @@ async function loadVenueBookings(venueId) {
       return h("div", { class: "item" },
         h("div", { class: "item-head" },
           h("div", {},
-            h("h3", {}, booking.event_name || "Untitled event"),
+            h("h3", {}, booking.booking_id
+              ? h("a", { href: `event-detail.html?booking_id=${booking.booking_id}` }, booking.event_name || "Untitled event")
+              : (booking.event_name || "Untitled event")),
             h("p", { class: "muted" }, formatDate(booking.date))
           ),
           h("span", { class: `badge status-${booking.status}` }, booking.status)
@@ -179,14 +221,15 @@ async function loadVenueBookings(venueId) {
         h("dl", { class: "meta" },
           h("div", {}, h("dt", {}, "Date"), h("dd", {}, formatDate(booking.date))),
           h("div", {}, h("dt", {}, "Entry time"), h("dd", {}, formatTime(booking.entry_time))),
-          h("div", {}, h("dt", {}, "Duration"), h("dd", {}, `${booking.duration_hours} h`)),
+          h("div", {}, h("dt", {}, "Duration"), h("dd", {}, booking.duration_hours ? `${booking.duration_hours} h` : "—")),
           h("div", {}, h("dt", {}, "Total price"), h("dd", {}, formatMoney(booking.total_price)))
         )
       );
     }));
 
   } catch (err) {
-    console.error("Failed to load venue bookings:", err);
+    // 404 is expected for viewers who don't own the venue — bookings section simply stays hidden.
+    if (err.status !== 404) console.error("Failed to load venue bookings:", err);
   }
 }
 

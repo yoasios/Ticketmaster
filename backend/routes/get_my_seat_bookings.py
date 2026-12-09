@@ -31,6 +31,7 @@ def get_my_seat_bookings(
         result.append({
             "participant_id": seat.participant_id,
             "book_id": seat.book_id,
+            "venue_id": seat.venue_id,
             "event_name": booking.name_event if booking else "Unknown",
             "venue_name": venue.name if venue else "Unknown",
             "seat_number": seat.seat_number,

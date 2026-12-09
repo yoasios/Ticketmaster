@@ -95,7 +95,6 @@ const Api = {
   addVenue: payload => request("/add_venues", { method: "POST", body: payload }),
   updateVenue: (id, payload) => request(`/update_your_venues/${encodeURIComponent(id)}`, { method: "PUT", body: payload }),
   venueBookings: id => request(`/venue_bookings/${encodeURIComponent(id)}`),
-  getVenue: id => request(`/venue/${encodeURIComponent(id)}`),
 
   // Seat booking endpoints
   bookSeat: payload => request("/book_seat", { method: "POST", body: payload }),

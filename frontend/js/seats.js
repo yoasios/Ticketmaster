@@ -1,5 +1,15 @@
 "use strict";
 
+function setSeatsBreadcrumb(label) {
+  const bc = $("#page-breadcrumb");
+  if (!bc) return;
+  bc.replaceChildren(
+    h("a", { href: "explore-events.html" }, "Explore events"),
+    " / ",
+    h("span", { class: "current", "aria-current": "page" }, label || "Seats")
+  );
+}
+
 /* ---------- Event seats page ---------- */
 
 async function initEventSeatsPage() {
@@ -28,16 +38,24 @@ async function loadEventSeats(bookingId) {
     // Display event info
     const eventInfo = data.event_info || {};
     infoSection.replaceChildren(
-      h("h2", {}, eventInfo.event_name || "Unknown event"),
-      h("p", { class: "muted" }, `${eventInfo.venue_name || "Unknown venue"} · ${formatDate(eventInfo.date)} at ${formatTime(eventInfo.entry_time)}`),
-      h("dl", { class: "meta" },
-        h("div", {}, h("dt", {}, "Venue"), h("dd", {}, eventInfo.venue_name || "—")),
+      h("h2", {}, h("a", { href: `event-detail.html?booking_id=${bookingId}` }, eventInfo.event_name || "Unknown event")),
+      h("p", { class: "muted" },
+        eventInfo.venue_id
+          ? h("a", { href: `venue-detail.html?venue_id=${encodeURIComponent(eventInfo.venue_id)}` }, eventInfo.venue_name || "Unknown venue")
+          : (eventInfo.venue_name || "Unknown venue"),
+        ` · ${formatDate(eventInfo.date)} at ${formatTime(eventInfo.entry_time)}`),
+      h("dl", { class: "meta compact" },
+        h("div", {}, h("dt", {}, "Venue"), h("dd", {},
+          eventInfo.venue_id
+            ? h("a", { href: `venue-detail.html?venue_id=${encodeURIComponent(eventInfo.venue_id)}` }, eventInfo.venue_name || "—")
+            : (eventInfo.venue_name || "—"))),
         h("div", {}, h("dt", {}, "Date"), h("dd", {}, formatDate(eventInfo.date))),
         h("div", {}, h("dt", {}, "Entry time"), h("dd", {}, formatTime(eventInfo.entry_time))),
         h("div", {}, h("dt", {}, "Duration"), h("dd", {}, eventInfo.duration_hours ? `${eventInfo.duration_hours} h` : "—")),
         h("div", {}, h("dt", {}, "Total seats booked"), h("dd", {}, seatBookings.length))
       )
     );
+    setSeatsBreadcrumb(eventInfo.event_name || "Event seats");
 
     if (!seatBookings.length) {
       seatsGrid.replaceChildren(h("div", { class: "empty" },
@@ -71,7 +89,7 @@ function seatCardItem(sb) {
   const sectionName = sb.seat_section ? sb.seat_section.charAt(0).toUpperCase() + sb.seat_section.slice(1) : "Unknown";
   return h("article", { class: "item" },
     h("div", { class: "item-head" },
-      h("div", {}, h("h3", {}, `Seat ${sb.seat_number}`), h("p", { class: "muted" }, `Booked by: ${sb.username || "Unknown"}`)),
+      h("div", {}, h("h3", {}, `Seat ${sb.seat_number}`), h("p", { class: "muted" }, `Booked by: ${sb.booked_by || sb.username || "Unknown"}`)),
       h("span", { class: `badge status-${sb.status}` }, sb.status)),
     h("dl", { class: "meta" },
       h("div", {}, h("dt", {}, "Section"), h("dd", {}, sectionName)),
@@ -124,15 +142,23 @@ async function loadBookSeatsForm(bookingId) {
 
     // Display event info
     infoSection.replaceChildren(
-      h("h2", {}, eventInfo.event_name || "Unknown event"),
-      h("p", { class: "muted" }, `${eventInfo.venue_name || "Unknown venue"} · ${formatDate(eventInfo.date)} at ${formatTime(eventInfo.entry_time)}`),
-      h("dl", { class: "meta" },
-        h("div", {}, h("dt", {}, "Venue"), h("dd", {}, eventInfo.venue_name || "—")),
+      h("h2", {}, h("a", { href: `event-detail.html?booking_id=${bookingId}` }, eventInfo.event_name || "Unknown event")),
+      h("p", { class: "muted" },
+        eventInfo.venue_id
+          ? h("a", { href: `venue-detail.html?venue_id=${encodeURIComponent(eventInfo.venue_id)}` }, eventInfo.venue_name || "Unknown venue")
+          : (eventInfo.venue_name || "Unknown venue"),
+        ` · ${formatDate(eventInfo.date)} at ${formatTime(eventInfo.entry_time)}`),
+      h("dl", { class: "meta compact" },
+        h("div", {}, h("dt", {}, "Venue"), h("dd", {},
+          eventInfo.venue_id
+            ? h("a", { href: `venue-detail.html?venue_id=${encodeURIComponent(eventInfo.venue_id)}` }, eventInfo.venue_name || "—")
+            : (eventInfo.venue_name || "—"))),
         h("div", {}, h("dt", {}, "Date"), h("dd", {}, formatDate(eventInfo.date))),
         h("div", {}, h("dt", {}, "Entry time"), h("dd", {}, formatTime(eventInfo.entry_time))),
         h("div", {}, h("dt", {}, "Duration"), h("dd", {}, eventInfo.duration_hours ? `${eventInfo.duration_hours} h` : "—"))
       )
     );
+    setSeatsBreadcrumb(eventInfo.event_name || "Book seats");
 
     // Update button text for replace mode
     if (isReplaceMode) {
@@ -148,7 +174,9 @@ async function loadBookSeatsForm(bookingId) {
         const sectionName = sb.seat_section ? sb.seat_section.charAt(0).toUpperCase() + sb.seat_section.slice(1) : "Unknown";
         return h("div", { class: "item" },
           h("div", { class: "item-head" },
-            h("div", {}, h("h3", {}, `Seat ${sb.seat_number} (${sectionName})`), h("p", { class: "muted" }, formatDateTime(sb.booked_at))),
+            h("div", {},
+              h("h3", {}, h("a", { href: `event-detail.html?booking_id=${bookingId}` }, `Seat ${sb.seat_number} (${sectionName})`)),
+              h("p", { class: "muted" }, formatDateTime(sb.booked_at))),
             h("span", { class: `badge status-${sb.status}` }, sb.status))
         );
       }));
@@ -315,7 +343,13 @@ async function loadSeatBookings() {
 
 function seatBookingItem(sb) {
   const meta = (label, value) => h("div", {}, h("dt", {}, label), h("dd", {}, value === null || value === undefined || value === "" ? "—" : String(value)));
+  const metaLink = (label, href, text) =>
+    h("div", {}, h("dt", {}, label), h("dd", {}, h("a", { href }, text)));
   const actions = h("div", { class: "row-actions" });
+
+  const detailHref = `event-detail.html?booking_id=${sb.book_id}`;
+  const seatsHref = `event-seats.html?booking_id=${sb.book_id}`;
+  const venueHref = sb.venue_id ? `venue-detail.html?venue_id=${encodeURIComponent(sb.venue_id)}` : null;
 
   if (sb.status === "booked") {
     // Replace seat button
@@ -341,11 +375,19 @@ function seatBookingItem(sb) {
 
   const sectionName = sb.seat_section ? sb.seat_section.charAt(0).toUpperCase() + sb.seat_section.slice(1) : "Unknown";
 
+  actions.append(h("a", { class: "btn btn-outline btn-sm", href: seatsHref }, "Seat info"));
+  actions.append(h("a", { class: "btn btn-outline btn-sm", href: detailHref }, "View event"));
+
   return h("article", { class: "card item" },
     h("div", { class: "item-head" },
-      h("div", {}, h("h3", {}, `Seat ${sb.seat_number} (${sectionName})`), h("p", { class: "muted" }, `${sb.venue_name || "Unknown venue"} · ${sb.event_name || "Unknown event"}`)),
+      h("div", {},
+        h("h3", {}, h("a", { href: seatsHref }, `Seat ${sb.seat_number} (${sectionName})`)),
+        h("p", { class: "muted" },
+          sb.event_name ? h("a", { href: detailHref }, sb.event_name) : "Unknown event",
+          " · ",
+          venueHref ? h("a", { href: venueHref }, sb.venue_name || "Unknown venue") : (sb.venue_name || "Unknown venue"))),
       h("span", { class: `badge status-${sb.status}` }, sb.status)),
-    h("dl", { class: "meta" },
+    h("dl", { class: "meta compact" },
       meta("Event date", formatDate(sb.event_date)),
       meta("Entry time", formatTime(sb.entry_time)),
       meta("Section", sectionName),
@@ -353,7 +395,7 @@ function seatBookingItem(sb) {
       meta("Seat price", sb.seat_price === null || sb.seat_price === undefined ? null : formatMoney(sb.seat_price)),
       meta("Booked at", formatDateTime(sb.booked_at)),
       meta("Expires at", sb.expires_at ? formatDateTime(sb.expires_at) : null),
-      meta("Booking ID", sb.book_id),
+      metaLink("Booking ID", detailHref, String(sb.book_id)),
       meta("Participant ID", sb.participant_id)),
     actions);
 }

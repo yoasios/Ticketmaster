@@ -5,9 +5,11 @@ from backend.utility.database import get_db
 from backend.models.participate_in_event import SeatBooking
 from backend.models.book_venue import book_venue as BookingModel
 from backend.models.venues_data import venues as VenuesModel
+from backend.models.user_data import User
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
 from backend.security.rate_limiter import rate_limit, get_client_ip
+from backend.notifications import notify_user
 from datetime import datetime, timezone, timedelta
 import logging
 
@@ -92,17 +94,17 @@ def replace_seat(
             detail=f"Seat number {new_number} exceeds {new_section} section capacity ({section_capacity} seats)"
         )
 
-    # Check if new seat is already booked
-    existing_seat = db.query(SeatBooking).filter(
+    # Check if new seat slot is occupied - a cancelled row still occupies the
+    # unique (book_id, seat_number, seat_section) slot and must be reactivated.
+    target_row = db.query(SeatBooking).filter(
         and_(
             SeatBooking.book_id == current_seat.book_id,
             SeatBooking.seat_number == new_number,
-            SeatBooking.seat_section == new_section,
-            SeatBooking.status == "booked"
+            SeatBooking.seat_section == new_section
         )
-    ).first()
+    ).with_for_update().first()
 
-    if existing_seat:
+    if target_row and target_row.status == "booked":
         raise HTTPException(
             status_code=409,
             detail=f"Seat {new_number} in {new_section} section is already booked for this event"
@@ -125,6 +127,23 @@ def replace_seat(
             user_id=user_id,
             expires_at=event_end_time
         )
+
+        if not seat_locked:
+            # Stale-lock recovery: DB shows the target seat is free, so an old
+            # lock is orphaned. Clear it and retry once.
+            if cache.is_seat_lock_stale(current_seat.book_id, new_number, new_section):
+                logger.warning(
+                    f"Clearing stale seat lock: {new_section} {new_number} "
+                    f"in booking {current_seat.book_id}"
+                )
+                cache.force_unlock_seat(current_seat.book_id, new_number, new_section)
+                seat_locked = cache.lock_seat(
+                    book_id=current_seat.book_id,
+                    seat_number=new_number,
+                    seat_section=new_section,
+                    user_id=user_id,
+                    expires_at=event_end_time
+                )
 
         if not seat_locked:
             raise HTTPException(
@@ -156,31 +175,60 @@ def replace_seat(
             else:
                 seat_price = 0.0
 
-        # Create new seat booking
-        new_seat = SeatBooking(
-            book_id=current_seat.book_id,
-            user_id=user_id,
-            venue_id=booking.venue_id,
-            seat_number=new_number,
-            seat_section=new_section,
-            seat_price=seat_price,
-            status="booked",
-            expires_at=event_end_time
-        )
+        # Create or reactivate the new seat booking
+        if target_row is not None:
+            target_row.user_id = user_id
+            target_row.venue_id = booking.venue_id
+            target_row.seat_price = seat_price
+            target_row.status = "booked"
+            target_row.booked_at = datetime.now(timezone.utc)
+            target_row.expires_at = event_end_time
+            new_seat = target_row
+        else:
+            new_seat = SeatBooking(
+                book_id=current_seat.book_id,
+                user_id=user_id,
+                venue_id=booking.venue_id,
+                seat_number=new_number,
+                seat_section=new_section,
+                seat_price=seat_price,
+                status="booked",
+                expires_at=event_end_time
+            )
+            db.add(new_seat)
 
-        db.add(new_seat)
         db.commit()
 
+        old_section = getattr(current_seat.seat_section, "value", current_seat.seat_section)
         logger.info(
-            f"Seat replaced: Old seat {current_seat.seat_number} ({current_seat.seat_section}) -> "
+            f"Seat replaced: Old seat {current_seat.seat_number} ({old_section}) -> "
             f"New seat {new_number} ({new_section}) for Booking {current_seat.book_id} by User {user_id}"
         )
+
+        actor = db.query(User).filter(User.id == user_id).first()
+        actor_name = actor.username if actor else "A user"
+        replace_msg = (
+            f"Seat changed from {current_seat.seat_number} ({old_section}) "
+            f"to {new_number} ({new_section}) for \"{booking.name_event or 'Untitled event'}\""
+        )
+        notify_user(
+            user_id, "seat_replaced", "Seat replaced", replace_msg,
+            link=f"event-seats.html?booking_id={current_seat.book_id}",
+            data={"booking_id": current_seat.book_id}
+        )
+        if booking.user_id and booking.user_id != user_id:
+            notify_user(
+                booking.user_id, "seat_replaced", f"{actor_name} changed seats at your event",
+                replace_msg,
+                link=f"event-detail.html?booking_id={current_seat.book_id}",
+                data={"booking_id": current_seat.book_id}
+            )
 
         return {
             "message": "Seat replaced successfully",
             "old_participant_id": current_seat.participant_id,
             "new_participant_id": new_seat.participant_id,
-            "old_seat": f"{current_seat.seat_number} ({current_seat.seat_section})",
+            "old_seat": f"{current_seat.seat_number} ({old_section})",
             "new_seat": f"{new_number} ({new_section})",
             "seat_price": seat_price
         }

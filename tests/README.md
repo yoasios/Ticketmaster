@@ -42,6 +42,11 @@ A comprehensive, production-quality testing system for the Ticketmaster venue ma
 - Latency percentiles (P50, P90, P95, P99)
 - Throughput measurements
 
+### Known Coverage Gaps
+- WebSocket notifications (`/ws/notifications`) are not covered — they require a running Redis pub/sub and a WS client
+- Seat booking / seat replacement flows are exercised only indirectly via the booking endpoints
+- Cancelled-slot reactivation and stale-lock recovery (added 2026-12-09) are not covered by automated tests
+
 ## Requirements
 
 - Python 3.8+

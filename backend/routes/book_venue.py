@@ -12,6 +12,7 @@ from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
 from backend.security.input_sanitizer import sanitizer
 from backend.security.rate_limiter import rate_limit, get_client_ip
+from backend.notifications import notify_user
 import logging
 
 logger = logging.getLogger(__name__)
@@ -97,6 +98,20 @@ def book_venue(
     # Now uses event_end_time for correct TTL calculation
     booking_success = cache.try_book_venue_atomic(booking_data.venue_id, event_end_time)
     if not booking_success:
+        # Stale-lock recovery: if the venue has no confirmed bookings at all,
+        # the Redis booking lock is orphaned (e.g. left by a cancelled booking
+        # or a crash). Clear it and retry once.
+        has_confirmed = db.query(BookingModel).filter(
+            and_(
+                BookingModel.venue_id == booking_data.venue_id,
+                BookingModel.status == "confirmed"
+            )
+        ).first()
+        if has_confirmed is None:
+            logger.warning(f"Clearing stale venue lock for venue {booking_data.venue_id}")
+            cache.clear_venue_booking(booking_data.venue_id)
+            booking_success = cache.try_book_venue_atomic(booking_data.venue_id, event_end_time)
+    if not booking_success:
         raise HTTPException(
             status_code=409,
             detail="Venue is currently booked and unavailable. Please try again later or choose a different date."
@@ -117,7 +132,7 @@ def book_venue(
     for existing in existing_bookings:
         # Calculate the gap between the existing booking date and new booking date
         existing_date = existing.date.date()
-        date_gap = abs((booking_date - existing_date).days)
+        date_gap = abs((booking_date.date() - existing_date).days)
 
         # Rule: New booking must be at least 6 days away from existing booking
         if date_gap < 6:
@@ -127,7 +142,7 @@ def book_venue(
             )
 
         # Time overlap check: prevent overlapping bookings on the same date
-        if booking_date == existing_date:
+        if booking_date.date() == existing_date:
             existing_start = existing.entry_time
             existing_end = existing.entry_time + timedelta(hours=existing.how_long)
             new_start = entry_datetime
@@ -220,25 +235,51 @@ def book_venue(
         )
 
     # Step 8: Create the booking (atomic transaction)
+    # A cancelled booking still occupies the unique (venue_id, user_id, date)
+    # slot, so reactivate it in place instead of inserting a new row.
     try:
-        new_booking = BookingModel(
-            venue_id=booking_data.venue_id,
-            user_id=user_id,
-            how_long=booking_data.how_long,
-            how_many_people=booking_data.how_many_people,
-            total_price=total_price,
-            date=booking_datetime,
-            name_event=name_event,
-            description=description,
-            entry_time=entry_datetime,
-            status="confirmed",
-            front_seat_price=booking_data.front_seat_price,
-            middle_seat_price=booking_data.middle_seat_price,
-            back_seat_price=booking_data.back_seat_price
-        )
+        existing_slot = db.query(BookingModel).filter(
+            and_(
+                BookingModel.venue_id == booking_data.venue_id,
+                BookingModel.user_id == user_id,
+                BookingModel.date == entry_datetime
+            )
+        ).first()
 
-        # Add booking to session
-        db.add(new_booking)
+        if existing_slot is not None:
+            if existing_slot.status != "cancelled":
+                raise HTTPException(
+                    status_code=409,
+                    detail="You already have a booking for this venue on this date"
+                )
+            existing_slot.name_event = name_event
+            existing_slot.description = description
+            existing_slot.how_long = booking_data.how_long
+            existing_slot.how_many_people = booking_data.how_many_people
+            existing_slot.total_price = total_price
+            existing_slot.entry_time = entry_datetime
+            existing_slot.status = "confirmed"
+            existing_slot.front_seat_price = booking_data.front_seat_price
+            existing_slot.middle_seat_price = booking_data.middle_seat_price
+            existing_slot.back_seat_price = booking_data.back_seat_price
+            new_booking = existing_slot
+        else:
+            new_booking = BookingModel(
+                venue_id=booking_data.venue_id,
+                user_id=user_id,
+                how_long=booking_data.how_long,
+                how_many_people=booking_data.how_many_people,
+                total_price=total_price,
+                date=entry_datetime,
+                name_event=name_event,
+                description=description,
+                entry_time=entry_datetime,
+                status="confirmed",
+                front_seat_price=booking_data.front_seat_price,
+                middle_seat_price=booking_data.middle_seat_price,
+                back_seat_price=booking_data.back_seat_price
+            )
+            db.add(new_booking)
 
         # Atomic commit - booking is saved
         db.commit()
@@ -247,6 +288,19 @@ def book_venue(
 
         # Invalidate booking cache
         cache.delete_booking_cache(new_booking.book_id)
+
+        event_link = f"event-detail.html?booking_id={new_booking.book_id}"
+        notify_user(
+            user_id, "booking_confirmed", "Booking confirmed",
+            f"{name_event} at {venue.name} on {booking_data.date}",
+            link=event_link, data={"booking_id": new_booking.book_id}
+        )
+        if venue.user_id and venue.user_id != user_id:
+            notify_user(
+                venue.user_id, "venue_booking", f"New booking at {venue.name}",
+                f"{user.username} booked \"{name_event}\" for {booking_data.date}",
+                link=event_link, data={"booking_id": new_booking.book_id}
+            )
 
         return {
             "message": "Venue booked successfully",

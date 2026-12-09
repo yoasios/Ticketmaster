@@ -5,6 +5,14 @@
 **Backend Status:** Production-ready with identified Redis atomicity bug  
 **Test Coverage:** Comprehensive (60+ business logic tests, concurrency tests, security tests)
 
+> **Post-Audit Updates (2026-12-09):** Several findings below have since been addressed:
+> - **Cancelled-slot reuse fixed** — cancelled `book_venue`/`seat_bookings` rows are reactivated in place instead of blocking rebooking via unique constraints.
+> - **Event cancel cascades to seats** — `cancel_booking` now cancels all `booked` seat rows and releases their Redis locks.
+> - **Enum Redis-key bug fixed** — `seat_section` is normalized via `.value`; previously `SeatSection.MIDDLE` keys never matched, so seat unlocks silently failed and cancelled seats stayed "busy".
+> - **Stale-lock recovery added** — orphaned Redis locks (>120s, or venue locks with zero confirmed bookings) are force-cleared and retried once.
+> - **WebSocket notifications added** — Redis pub/sub (`notify:user:{id}`) delivers real-time booking events to users across load-balanced instances.
+> - **Frontend overhaul** — clickable facet navigation, events search/filter bar, fully clickable cards, notification bell/toasts.
+
 ---
 
 ## Executive Summary

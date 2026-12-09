@@ -131,7 +131,13 @@ async function loadBookings() {
 
 function bookingItem(b) {
   const meta = (label, value) => h("div", {}, h("dt", {}, label), h("dd", {}, value === null || value === undefined || value === "" ? "—" : String(value)));
+  const metaLink = (label, href, text) =>
+    h("div", {}, h("dt", {}, label), h("dd", {}, h("a", { href }, text)));
   const actions = h("div", { class: "row-actions" });
+  const detailHref = `event-detail.html?booking_id=${b.booking_id}`;
+  const venueHref = b.venue_id ? `venue-detail.html?venue_id=${encodeURIComponent(b.venue_id)}` : null;
+
+  actions.append(h("a", { class: "btn btn-outline btn-sm", href: detailHref }, "View event"));
 
   if (b.status === "confirmed") {
     // Update event button
@@ -165,17 +171,21 @@ function bookingItem(b) {
 
   return h("article", { class: "card item" },
     h("div", { class: "item-head" },
-      h("div", {}, h("h3", {}, b.event_name || "Untitled event"), h("p", { class: "muted" }, `${b.venue_name || "Unknown venue"} · ${b.venue_location || "Unknown location"}`)),
+      h("div", {},
+        h("h3", {}, h("a", { href: detailHref }, b.event_name || "Untitled event")),
+        h("p", { class: "muted" },
+          venueHref ? h("a", { href: venueHref }, b.venue_name || "Unknown venue") : (b.venue_name || "Unknown venue"),
+          ` · ${b.venue_location || "Unknown location"}`)),
       h("span", { class: `badge status-${b.status}` }, b.status)),
-    b.description ? h("p", {}, b.description) : null,
-    h("dl", { class: "meta" },
+    b.description ? h("p", { class: "desc" }, b.description) : null,
+    h("dl", { class: "meta compact" },
       meta("Date", formatDate(b.date)),
       meta("Entry time", formatTime(b.entry_time)),
       meta("Duration", b.duration_hours === null || b.duration_hours === undefined ? null : `${b.duration_hours} h`),
       meta("Guests", b.how_many_people),
       meta("Rate", b.venue_price_per_hour === null || b.venue_price_per_hour === undefined ? null : `${formatMoney(b.venue_price_per_hour)} / hr`),
       meta("Total", formatMoney(b.total_price)),
-      meta("Booking ID", b.booking_id)),
+      metaLink("Booking ID", detailHref, String(b.booking_id))),
     actions);
 }
 

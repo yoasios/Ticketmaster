@@ -15,7 +15,7 @@
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem(KEY, theme); } catch (_) { /* private mode */ }
     const btn = document.getElementById("theme-switch");
-    if (btn) btn.textContent = theme === "neon" ? "neon grid" : "dystopian";
+    if (btn) btn.textContent = theme === "neon" ? "theme: neon grid" : "theme: dystopian";
   }
 
   function toggle() {
@@ -59,9 +59,10 @@
       btn.className = "theme-switch";
       btn.type = "button";
       btn.setAttribute("aria-label", "Toggle color theme");
+      btn.title = "Switch between neon grid and dystopian themes";
       btn.addEventListener("click", toggle);
       document.body.appendChild(btn);
-      btn.textContent = current() === "neon" ? "neon grid" : "dystopian";
+      btn.textContent = current() === "neon" ? "theme: neon grid" : "theme: dystopian";
     }
   }
 

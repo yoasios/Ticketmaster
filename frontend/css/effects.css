@@ -81,25 +81,7 @@ body::after {
   to   { top: 110%; }
 }
 
-/* ---------- ambient glows on interactive surfaces ---------- */
-
-.btn-primary { position: relative; overflow: hidden; }
-.btn-primary::after {
-  content: "";
-  position: absolute;
-  top: 0; left: -80%;
-  width: 50%; height: 100%;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-  transform: skewX(-20deg);
-  transition: left 0.5s ease;
-}
-.btn-primary:hover::after { left: 130%; }
-
-.nav a.active { animation: nav-pulse 2.6s ease-in-out infinite; }
-@keyframes nav-pulse {
-  0%, 100% { box-shadow: var(--glow-cyan); }
-  50%      { box-shadow: 0 0 18px rgba(0, 229, 255, 0.9), 0 0 55px rgba(0, 229, 255, 0.35); }
-}
+/* ---------- entrance animations ---------- */
 
 .badge { animation: badge-in 0.35s ease both; }
 @keyframes badge-in {
@@ -123,8 +105,8 @@ body::after {
 .grid .card:nth-child(8) { animation-delay: 0.28s; }
 .grid .card:nth-child(n+9) { animation-delay: 0.32s; }
 
-/* neon flicker for hero kicker */
-.hero-kicker, .auth-kicker { animation: flicker 4s infinite, glitch 6s steps(2, jump-none) infinite; }
+/* neon flicker for hero/auth kicker */
+.hero-kicker, .auth-kicker { animation: flicker 4s infinite; }
 @keyframes flicker {
   0%, 100% { opacity: 1; }
   92%      { opacity: 1; }
@@ -132,12 +114,6 @@ body::after {
   94%      { opacity: 1; }
   96%      { opacity: 0.6; }
   97%      { opacity: 1; }
-}
-@keyframes glitch {
-  0%, 90%, 100% { transform: none; }
-  91% { transform: translate3d(-2px, 0, 0); opacity: 0.8; }
-  92% { transform: translate3d(2px, 1px, 0); }
-  93% { transform: none; }
 }
 
 /* synthwave sun behind hero title */
@@ -154,14 +130,9 @@ body::after {
           mask: repeating-linear-gradient(0deg, #000 0 14px, transparent 14px 20px);
   opacity: 0.4;
   z-index: -1;
-  animation: sun-pulse 6s ease-in-out infinite;
-}
-@keyframes sun-pulse {
-  0%, 100% { opacity: 0.32; transform: scale(1); }
-  50%      { opacity: 0.5;  transform: scale(1.05); }
 }
 
-/* ---------- inputs: caret + autofill ---------- */
+/* ---------- inputs ---------- */
 
 input, textarea { caret-color: var(--brand); }
 input:-webkit-autofill,
@@ -172,18 +143,43 @@ input:-webkit-autofill:focus {
   transition: background-color 9999s ease-in-out 0s;
 }
 
-/* ---------- ultra-micro animations on tiny elements ---------- */
-
-/* Brand text breathing */
-.brand {
-  animation: brand-breathe 4s ease-in-out infinite;
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--brand);
 }
-@keyframes brand-breathe {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.02); }
+input[type="checkbox"]:checked,
+input[type="radio"]:checked {
+  box-shadow: 0 0 10px var(--brand);
 }
 
-/* Nav link icon bounce */
+/* ---------- button shimmer on hover ---------- */
+
+.btn-primary, .btn-accent {
+  position: relative;
+  overflow: hidden;
+}
+.btn-primary::after,
+.btn-accent::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+  transition: left 0.5s ease;
+}
+.btn-primary:hover::after,
+.btn-accent:hover::after {
+  left: 100%;
+}
+
+/* ---------- navigation ---------- */
+
+.nav a {
+  position: relative;
+  overflow: hidden;
+}
 .nav a::before {
   content: "";
   display: inline-block;
@@ -200,361 +196,6 @@ input:-webkit-autofill:focus {
 .nav a.active::before {
   opacity: 1;
   transform: scale(1);
-  animation: nav-dot-pulse 1.5s ease-in-out infinite;
-}
-@keyframes nav-dot-pulse {
-  0%, 100% { box-shadow: 0 0 4px var(--brand); }
-  50% { box-shadow: 0 0 8px var(--brand), 0 0 12px var(--brand); }
-}
-
-/* Button text shimmer */
-.btn-primary,
-.btn-accent {
-  position: relative;
-  overflow: hidden;
-}
-.btn-primary::after,
-.btn-accent::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
-  transition: left 0.5s ease;
-}
-.btn-primary:hover::after,
-.btn-accent:hover::after {
-  left: 100%;
-}
-
-/* Input cursor blink */
-input,
-textarea {
-  caret-color: var(--brand);
-  animation: input-caret-blink 1s step-end infinite;
-}
-@keyframes input-caret-blink {
-  0%, 100% { caret-color: var(--brand); }
-  50% { caret-color: var(--accent); }
-}
-
-/* Select arrow bounce */
-select {
-  position: relative;
-}
-select::after {
-  content: "▼";
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--brand);
-  font-size: 0.7rem;
-  pointer-events: none;
-  animation: select-arrow-bounce 2s ease-in-out infinite;
-}
-@keyframes select-arrow-bounce {
-  0%, 100% { transform: translateY(-50%); }
-  50% { transform: translateY(-45%); }
-}
-
-/* Checkbox/radio glow */
-input[type="checkbox"],
-input[type="radio"] {
-  accent-color: var(--brand);
-  transition: box-shadow 0.2s;
-}
-input[type="checkbox"]:checked,
-input[type="radio"]:checked {
-  box-shadow: 0 0 10px var(--brand);
-}
-
-/* Text selection glow */
-::selection {
-  background: linear-gradient(90deg, var(--brand), var(--accent));
-  color: white;
-  text-shadow: 0 0 10px rgba(255,255,255,0.5);
-}
-
-/* Scrollbar thumb glow */
-::-webkit-scrollbar-thumb {
-  transition: box-shadow 0.2s;
-}
-::-webkit-scrollbar-thumb:hover {
-  box-shadow: 0 0 15px rgba(0, 229, 255, 0.6);
-}
-
-/* Focus ring animation */
-:focus-visible {
-  animation: focus-ring-pulse 1.5s ease-in-out infinite;
-}
-@keyframes focus-ring-pulse {
-  0%, 100% { box-shadow: 0 0 15px rgba(255, 46, 196, 0.6), 0 0 30px rgba(255, 46, 196, 0.3); }
-  50% { box-shadow: 0 0 20px rgba(255, 46, 196, 0.8), 0 0 40px rgba(255, 46, 196, 0.5); }
-}
-
-/* ---------- nano-animations on microscopic elements ---------- */
-
-/* Single pixel glow */
-.badge::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 8px;
-  width: 2px;
-  height: 2px;
-  background: currentColor;
-  border-radius: 50%;
-  transform: translateY(-50%);
-  animation: pixel-blink 1s step-end infinite;
-}
-@keyframes pixel-blink {
-  0%, 50% { opacity: 1; }
-  51%, 100% { opacity: 0; }
-}
-
-/* Comma separator animation */
-.meta dd::after {
-  content: "";
-  display: inline-block;
-  width: 1px;
-  height: 1em;
-  background: var(--line);
-  margin-left: 8px;
-  vertical-align: middle;
-  transition: background 0.2s;
-}
-.meta dd:hover::after {
-  background: var(--brand);
-}
-
-/* Period blink */
-.breadcrumb a::before {
-  content: "•";
-  margin-right: 6px;
-  color: var(--accent);
-  font-size: 0.5em;
-  vertical-align: middle;
-  animation: period-blink 2s ease-in-out infinite;
-}
-@keyframes period-blink {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
-}
-
-/* Slash separator shimmer */
-.card-foot {
-  position: relative;
-}
-.card-foot::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 0;
-  width: 100%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--brand), transparent);
-  opacity: 0.3;
-  animation: separator-shimmer 3s linear infinite;
-}
-@keyframes separator-shimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
-}
-
-/* Number digit individual animation */
-.stat dd {
-  position: relative;
-}
-.stat dd::first-letter {
-  display: inline-block;
-  animation: digit-pop 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-}
-@keyframes digit-pop {
-  0% { transform: scale(0); }
-  100% { transform: scale(1); }
-}
-
-/* Currency symbol individual animation */
-.card-foot strong::first-letter {
-  display: inline-block;
-  animation: currency-pop 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-}
-@keyframes currency-pop {
-  0% { transform: scale(0) rotate(-180deg); }
-  100% { transform: scale(1) rotate(0deg); }
-}
-
-/* Underscore blink */
-.field label {
-  position: relative;
-}
-.field label::after {
-  content: "_";
-  margin-left: 2px;
-  color: var(--brand);
-  animation: underscore-blink 1s step-end infinite;
-}
-@keyframes underscore-blink {
-  0%, 50% { opacity: 1; }
-  51%, 100% { opacity: 0; }
-}
-
-/* Colon blink */
-.meta dt::after {
-  content: ":";
-  margin-left: 4px;
-  color: var(--brand);
-  animation: colon-blink 2s ease-in-out infinite;
-}
-@keyframes colon-blink {
-  0%, 100% { opacity: 0.6; }
-  50% { opacity: 1; }
-}
-
-/* Bracket glow */
-.filters {
-  position: relative;
-}
-.filters::before {
-  content: "[";
-  position: absolute;
-  left: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--brand);
-  font-family: var(--font-mono);
-  font-size: 1.2rem;
-  opacity: 0.3;
-}
-.filters::after {
-  content: "]";
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 1.2rem;
-  opacity: 0.3;
-}
-
-/* Curly brace decoration */
-.card::before {
-  content: "{";
-  position: absolute;
-  top: 8px;
-  right: 12px;
-  color: var(--brand);
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  opacity: 0.2;
-  transition: opacity 0.3s, transform 0.3s;
-}
-.card:hover::before {
-  opacity: 0.5;
-  transform: rotate(10deg);
-}
-
-/* Square bracket decoration */
-.card::after {
-  content: "]";
-  position: absolute;
-  bottom: 8px;
-  left: 12px;
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  opacity: 0.2;
-  transition: opacity 0.3s, transform 0.3s;
-}
-.card:hover::after {
-  opacity: 0.5;
-  transform: rotate(-10deg);
-}
-
-/* Arrow blink */
-.btn::after {
-  content: "→";
-  margin-left: 8px;
-  display: inline-block;
-  transition: transform 0.2s;
-}
-.btn:hover::after {
-  transform: translateX(4px);
-  animation: arrow-blink 0.5s ease-in-out;
-}
-@keyframes arrow-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-/* ---------- ambient particle effects ---------- */
-
-/* Floating particles in background */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    radial-gradient(2px 2px at 20px 30px, rgba(0, 229, 255, 0.8), transparent),
-    radial-gradient(2px 2px at 40px 70px, rgba(255, 46, 196, 0.8), transparent),
-    radial-gradient(1px 1px at 90px 40px, rgba(0, 229, 255, 0.6), transparent),
-    radial-gradient(1px 1px at 130px 80px, rgba(255, 46, 196, 0.6), transparent),
-    radial-gradient(2px 2px at 160px 120px, rgba(0, 229, 255, 0.7), transparent);
-  background-size: 200px 200px;
-  animation: particle-float 20s linear infinite;
-  opacity: 0.3;
-}
-@keyframes particle-float {
-  from { background-position: 0 0; }
-  to { background-position: 200px 200px; }
-}
-
-/* Scanline color shift */
-.scanlines {
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.16) 0px,
-    rgba(0, 0, 0, 0.16) 1px,
-    transparent 1px,
-    transparent 4px
-  );
-  animation: scanline-color 10s ease-in-out infinite;
-}
-@keyframes scanline-color {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.7; }
-}
-
-/* Grid line pulse */
-body::before {
-  animation: grid-pulse 8s ease-in-out infinite;
-}
-@keyframes grid-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.85; }
-}
-
-/* ---------- micro-animations on tiny elements ---------- */
-
-/* Badge dot pulse */
-.badge::before {
-  animation: badge-dot-pulse 2s ease-in-out infinite;
-}
-@keyframes badge-dot-pulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.4); opacity: 0.6; }
-}
-
-/* Nav link underline sweep */
-.nav a {
-  position: relative;
-  overflow: hidden;
 }
 .nav a::after {
   content: "";
@@ -572,33 +213,22 @@ body::before {
   transform: translateX(0);
 }
 
-/* Button shimmer on hover */
-.btn-primary::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
-  transition: left 0.5s ease;
-}
-.btn-primary:hover::before {
-  left: 100%;
+/* ---------- text selection & scrollbar ---------- */
+
+::selection {
+  background: linear-gradient(90deg, var(--brand), var(--accent));
+  color: white;
 }
 
-/* Input focus glow pulse */
-input:focus,
-select:focus,
-textarea:focus {
-  animation: input-glow-pulse 2s ease-in-out infinite;
+::-webkit-scrollbar-thumb {
+  transition: box-shadow 0.2s;
 }
-@keyframes input-glow-pulse {
-  0%, 100% { box-shadow: var(--glow-cyan), inset 0 0 12px rgba(0, 229, 255, 0.06); }
-  50% { box-shadow: 0 0 20px rgba(0, 229, 255, 0.8), 0 0 60px rgba(0, 229, 255, 0.3), inset 0 0 15px rgba(0, 229, 255, 0.1); }
+::-webkit-scrollbar-thumb:hover {
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.6);
 }
 
-/* Seat hover ripple */
+/* ---------- seat hover ripple ---------- */
+
 .seat.available:hover::before {
   content: "";
   position: absolute;
@@ -612,130 +242,8 @@ textarea:focus {
   100% { transform: scale(1.4); opacity: 0; }
 }
 
-/* Alert border pulse */
-.alert.error { animation: alert-pulse-red 2s ease-in-out infinite; }
-.alert.success { animation: alert-pulse-green 2s ease-in-out infinite; }
-.alert.info { animation: alert-pulse-blue 2s ease-in-out infinite; }
-@keyframes alert-pulse-red {
-  0%, 100% { box-shadow: var(--glow-red); }
-  50% { box-shadow: 0 0 20px rgba(255, 59, 92, 0.9), 0 0 60px rgba(255, 59, 92, 0.4); }
-}
-@keyframes alert-pulse-green {
-  0%, 100% { box-shadow: var(--glow-green); }
-  50% { box-shadow: 0 0 20px rgba(0, 255, 157, 0.9), 0 0 60px rgba(0, 255, 157, 0.4); }
-}
-@keyframes alert-pulse-blue {
-  0%, 100% { box-shadow: var(--glow-cyan); }
-  50% { box-shadow: 0 0 20px rgba(0, 229, 255, 0.9), 0 0 60px rgba(0, 229, 255, 0.4); }
-}
+/* ---------- small hover details ---------- */
 
-/* Card corner glow on hover */
-.card::after {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: -1px;
-  width: 20px;
-  height: 20px;
-  border-top: 2px solid var(--brand);
-  border-left: 2px solid var(--brand);
-  opacity: 0;
-  transition: opacity 0.3s, transform 0.3s;
-}
-.card::before {
-  content: "";
-  position: absolute;
-  bottom: -1px;
-  right: -1px;
-  width: 20px;
-  height: 20px;
-  border-bottom: 2px solid var(--accent);
-  border-right: 2px solid var(--accent);
-  opacity: 0;
-  transition: opacity 0.3s, transform 0.3s;
-}
-.card:hover::after,
-.card:hover::before {
-  opacity: 1;
-}
-.card:hover::after { transform: translate(5px, 5px); }
-.card:hover::before { transform: translate(-5px, -5px); }
-
-/* Tab active pulse */
-.tab.active {
-  animation: tab-active-pulse 2s ease-in-out infinite;
-}
-@keyframes tab-active-pulse {
-  0%, 100% { text-shadow: 0 0 12px rgba(0, 229, 255, 0.8); }
-  50% { text-shadow: 0 0 20px rgba(0, 229, 255, 1), 0 0 40px rgba(0, 229, 255, 0.5); }
-}
-
-/* Stat number count-up feel */
-.stat dd {
-  animation: stat-glow 3s ease-in-out infinite;
-}
-@keyframes stat-glow {
-  0%, 100% { text-shadow: 0 0 12px rgba(0, 229, 255, 0.25); }
-  50% { text-shadow: 0 0 20px rgba(0, 229, 255, 0.5), 0 0 40px rgba(0, 229, 255, 0.2); }
-}
-
-/* Chip float animation */
-.chip {
-  animation: chip-float 3s ease-in-out infinite;
-}
-.chip:nth-child(2) { animation-delay: 0.5s; }
-.chip:nth-child(3) { animation-delay: 1s; }
-@keyframes chip-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
-
-/* Theme switch icon rotate */
-.theme-switch::before {
-  display: inline-block;
-  animation: theme-icon-spin 4s linear infinite;
-}
-@keyframes theme-icon-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* Pager buttons hover glow */
-.pager .btn-outline:hover {
-  animation: pager-glow 0.6s ease-in-out;
-}
-@keyframes pager-glow {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.05); }
-  100% { transform: scale(1); }
-}
-
-/* Empty state icon pulse */
-.empty h3 {
-  animation: empty-pulse 2s ease-in-out infinite;
-}
-@keyframes empty-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
-}
-
-/* Footer text shimmer */
-.site-footer .foot-brand {
-  animation: footer-shimmer 3s linear infinite;
-  background: linear-gradient(90deg, var(--brand), var(--accent), var(--brand));
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-@keyframes footer-shimmer {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 200% 50%; }
-}
-
-/* ---------- hyper-micro animations on atomic elements ---------- */
-
-/* Single character glow on hover */
 .brand::first-letter {
   color: var(--accent);
   text-shadow: var(--glow-magenta);
@@ -746,26 +254,6 @@ textarea:focus {
   text-shadow: var(--glow-cyan);
 }
 
-/* Punctuation mark bounce */
-.breadcrumb a::after {
-  content: "›";
-  margin-left: 4px;
-  color: var(--brand);
-  opacity: 0;
-  transform: translateX(-5px);
-  transition: all 0.2s;
-}
-.breadcrumb a:hover::after {
-  opacity: 1;
-  transform: translateX(0);
-  animation: breadcrumb-arrow-bounce 0.5s ease-in-out;
-}
-@keyframes breadcrumb-arrow-bounce {
-  0%, 100% { transform: translateX(0); }
-  50% { transform: translateX(3px); }
-}
-
-/* Number counter animation feel */
 .stat dd {
   position: relative;
   display: inline-block;
@@ -784,185 +272,4 @@ textarea:focus {
 }
 .stat dd:hover::before {
   transform: scaleX(1);
-}
-
-/* Currency symbol glow */
-.card-foot strong {
-  position: relative;
-}
-.card-foot strong::before {
-  content: "$";
-  position: absolute;
-  left: -12px;
-  color: var(--accent);
-  opacity: 0;
-  transition: opacity 0.2s, transform 0.2s;
-}
-.card-foot strong:hover::before {
-  opacity: 1;
-  transform: translateX(-2px);
-}
-
-/* Seat number flip animation */
-.seat {
-  transition: transform 0.2s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-}
-.seat.available:hover {
-  animation: seat-number-flip 0.4s ease-in-out;
-}
-@keyframes seat-number-flip {
-  0% { transform: rotateY(0deg) scale3d(1.14, 1.14, 1); }
-  50% { transform: rotateY(180deg) scale3d(1.14, 1.14, 1); }
-  100% { transform: rotateY(360deg) scale3d(1.14, 1.14, 1); }
-}
-
-/* Tab text scramble effect on hover */
-.tab {
-  position: relative;
-  overflow: hidden;
-}
-.tab::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(0, 229, 255, 0.1), transparent);
-  transition: left 0.3s;
-}
-.tab:hover::before {
-  left: 100%;
-}
-
-/* Active tab corner accent */
-.tab.active::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 8px;
-  height: 8px;
-  border-top: 2px solid var(--brand);
-  border-right: 2px solid var(--brand);
-  animation: tab-corner-pulse 2s ease-in-out infinite;
-}
-@keyframes tab-corner-pulse {
-  0%, 100% { opacity: 0.5; }
-  50% { opacity: 1; }
-}
-
-/* Meta label icon */
-.meta dt::before {
-  content: "▸";
-  margin-right: 6px;
-  color: var(--brand);
-  font-size: 0.8em;
-  transition: transform 0.2s;
-}
-.meta dt:hover::before {
-  transform: translateX(2px);
-}
-
-/* Alert left border shimmer */
-.alert {
-  position: relative;
-  overflow: hidden;
-}
-.alert::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
-  transform: translateX(-100%);
-  transition: transform 0.5s;
-}
-.alert:hover::after {
-  transform: translateX(100%);
-}
-
-/* Empty state icon bounce */
-.empty h3::before {
-  content: "⚡";
-  display: block;
-  font-size: 2rem;
-  margin-bottom: 10px;
-  animation: empty-icon-bounce 2s ease-in-out infinite;
-}
-@keyframes empty-icon-bounce {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-10px) rotate(5deg); }
-}
-
-/* Footer separator sparkle */
-.site-footer .foot-sep {
-  position: relative;
-}
-.site-footer .foot-sep::before {
-  content: "✦";
-  position: absolute;
-  top: -8px;
-  left: 50%;
-  transform: translateX(-50%);
-  color: var(--accent);
-  font-size: 0.6rem;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.site-footer .foot-sep:hover::before {
-  opacity: 1;
-  animation: footer-sparkle 1s ease-in-out infinite;
-}
-@keyframes footer-sparkle {
-  0%, 100% { transform: translateX(-50%) scale(1); }
-  50% { transform: translateX(-50%) scale(1.5); }
-}
-
-/* ---------- scroll progress bar (top) ---------- */
-
-.scroll-progress {
-  position: fixed;
-  top: 0;
-  left: 0;
-  height: 3px;
-  width: 100%;
-  transform-origin: 0 50%;
-  background: linear-gradient(90deg, var(--brand), var(--accent));
-  z-index: 960;
-  pointer-events: none;
-  transform: scaleX(0);
-}
-@supports (animation-timeline: scroll()) {
-  .scroll-progress {
-    animation: grow linear;
-    animation-timeline: scroll();
-  }
-}
-@keyframes grow { to { transform: scaleX(1); } }
-
-/* ---------- scroll-driven reveal (view-timeline) ---------- */
-
-@supports (animation-timeline: view()) {
-  .list > .item:not(.card) {
-    animation: reveal-up linear both;
-    animation-timeline: view();
-    animation-range: entry 5% cover 25%;
-  }
-}
-@keyframes reveal-up {
-  from { opacity: 0; transform: translate3d(0, 24px, 0); }
-  to   { opacity: 1; transform: none; }
-}
-
-/* ---------- motion safety ---------- */
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    transition: none !important;
-    animation: none !important;
-  }
-  html { scroll-behavior: auto; }
 }
