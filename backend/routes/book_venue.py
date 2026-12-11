@@ -83,6 +83,12 @@ def book_venue(
     }
 
     if has_seat_sections:
+        if booking_data.seat_price is not None:
+            raise HTTPException(
+                status_code=400,
+                detail="Flat seat price is only available for venues without seat sections; "
+                       "use front, middle, and back seat prices instead"
+            )
         missing_prices = [name for name, price in section_prices.items() if price is None]
         if missing_prices:
             raise HTTPException(
@@ -129,6 +135,9 @@ def book_venue(
                 detail="Section pricing is only available for venues with 55+ capacity and seat sections"
             )
         total_price = venue.price_per_hour * booking_data.how_long
+        # Optional flat per-seat price enables seat sales on this venue
+        if booking_data.seat_price is not None:
+            logger.info(f"Flat seat price set for venue booking: ${booking_data.seat_price}/seat")
         logger.info(
             f"Standard pricing: Venue price ${venue.price_per_hour}/h x "
             f"{booking_data.how_long}h = ${total_price}"
@@ -264,6 +273,7 @@ def book_venue(
             existing_slot.front_seat_price = booking_data.front_seat_price
             existing_slot.middle_seat_price = booking_data.middle_seat_price
             existing_slot.back_seat_price = booking_data.back_seat_price
+            existing_slot.seat_price = booking_data.seat_price
             new_booking = existing_slot
         else:
             new_booking = BookingModel(
@@ -279,7 +289,8 @@ def book_venue(
                 status="confirmed",
                 front_seat_price=booking_data.front_seat_price,
                 middle_seat_price=booking_data.middle_seat_price,
-                back_seat_price=booking_data.back_seat_price
+                back_seat_price=booking_data.back_seat_price,
+                seat_price=booking_data.seat_price
             )
             db.add(new_booking)
 

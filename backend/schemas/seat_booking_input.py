@@ -6,11 +6,12 @@ class SeatSection(str, Enum):
     FRONT = "front"
     MIDDLE = "middle"
     BACK = "back"
+    GENERAL = "general"
 
 class SeatBookingInput(BaseModel):
     book_id: int
     seat_number: int
-    seat_section: Literal["front", "middle", "back"]
+    seat_section: Literal["front", "middle", "back", "general"]
     seat_price: Optional[float] = None
 
     @validator('seat_number')
@@ -21,7 +22,7 @@ class SeatBookingInput(BaseModel):
 
     @validator('seat_section')
     def validate_seat_section(cls, v):
-        valid_sections = ["front", "middle", "back"]
+        valid_sections = ["front", "middle", "back", "general"]
         if v not in valid_sections:
             raise ValueError(f'Seat section must be one of: {", ".join(valid_sections)}')
         return v

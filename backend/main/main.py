@@ -9,7 +9,7 @@ from backend.routes.signin import router as signin_router
 from backend.routes.login import router as login_router
 from backend.routes.protected import router as protected_router
 from backend.routes.logout import router as logout_router
-from backend.utility.database import Base, engine
+from backend.utility.database import Base, engine, ensure_columns
 from backend.models.user_data import User
 from backend.models.venues_data import venues
 from backend.models.book_venue import book_venue
@@ -67,6 +67,7 @@ app.add_middleware(
 )
 
 Base.metadata.create_all(bind=engine)
+ensure_columns()
 
 app.include_router(health_check_router)
 app.include_router(signin_router)

@@ -7,7 +7,7 @@ from backend.utility.database import get_db
 from backend.schemas.seat_booking_input import SeatBookingInput
 from backend.models.participate_in_event import SeatBooking
 from backend.models.book_venue import book_venue as BookingModel
-from backend.models.venues_data import SEAT_SECTION_MIN_CAPACITY, venues as VenuesModel
+from backend.models.venues_data import venue_has_seat_sections, venues as VenuesModel
 from backend.models.user_data import User
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
@@ -92,21 +92,33 @@ def book_seat(
     if not venue:
         raise HTTPException(status_code=404, detail="Venue not found")
 
-    # Step 6: Strictly check if venue has seat breakdown (55+ capacity)
-    if venue.max_capacity < SEAT_SECTION_MIN_CAPACITY:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Seat booking is only available for venues with {SEAT_SECTION_MIN_CAPACITY}+ capacity"
-        )
-
-    # Step 7: Strictly check if venue has the requested seat section configured
+    # Step 6/7: Resolve seat section capacity.
+    # - Sectioned venues (55+): seats live in front/middle/back sections.
+    # - Normal venues (<55): a single 'general' section of max_capacity seats,
+    #   available only when the booking has a flat seat_price.
+    has_sections = venue_has_seat_sections(venue)
     section_seat_count = None
-    if seat_data.seat_section == "front":
-        section_seat_count = venue.front_seats
-    elif seat_data.seat_section == "middle":
-        section_seat_count = venue.middle_seats
-    elif seat_data.seat_section == "back":
-        section_seat_count = venue.back_seats
+
+    if has_sections:
+        if seat_data.seat_section == "front":
+            section_seat_count = venue.front_seats
+        elif seat_data.seat_section == "middle":
+            section_seat_count = venue.middle_seats
+        elif seat_data.seat_section == "back":
+            section_seat_count = venue.back_seats
+        # "general" is not valid for sectioned venues -> count stays None
+    else:
+        if seat_data.seat_section != "general":
+            raise HTTPException(
+                status_code=400,
+                detail="This venue has no seat sections; book seats in the 'general' section"
+            )
+        if booking.seat_price is None:
+            raise HTTPException(
+                status_code=400,
+                detail="This event does not offer seat booking (no seat price was set when the venue was booked)"
+            )
+        section_seat_count = venue.max_capacity
 
     if section_seat_count is None:
         raise HTTPException(
@@ -196,6 +208,8 @@ def book_seat(
             seat_price = booking.middle_seat_price
         elif seat_data.seat_section == "back" and booking.back_seat_price:
             seat_price = booking.back_seat_price
+        elif seat_data.seat_section == "general" and booking.seat_price:
+            seat_price = booking.seat_price
         else:
             seat_price = 0.0
 

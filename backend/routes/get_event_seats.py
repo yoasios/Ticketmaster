@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from backend.utility.database import get_db
 from backend.models.participate_in_event import SeatBooking
 from backend.models.book_venue import book_venue as BookingModel
-from backend.models.venues_data import venues as VenuesModel
+from backend.models.venues_data import venue_has_seat_sections, venues as VenuesModel
 from backend.models.user_data import User
 from backend.auth.auth import get_authenticated_user
 from datetime import datetime
@@ -84,6 +84,10 @@ def get_event_seats(
             "duration_hours": booking.how_long,
             "front_seat_price": booking.front_seat_price,
             "middle_seat_price": booking.middle_seat_price,
-            "back_seat_price": booking.back_seat_price
+            "back_seat_price": booking.back_seat_price,
+            # Single-section seating for venues without a seat breakdown
+            "general_seats": None if venue_has_seat_sections(venue) else venue.max_capacity,
+            "seat_price": booking.seat_price,
+            "general_seat_price": booking.seat_price
         }
     }

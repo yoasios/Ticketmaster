@@ -22,7 +22,9 @@ class book_venue(Base):
     status = Column(String, default="confirmed")  # confirmed, cancelled, completed
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
     
-    # Section pricing fields (optional)
+    # Section pricing fields (optional, for 55+ capacity venues)
     front_seat_price = Column(Float, nullable=True)
     middle_seat_price = Column(Float, nullable=True)
     back_seat_price = Column(Float, nullable=True)
+    # Flat per-seat price (optional, for venues without seat sections)
+    seat_price = Column(Float, nullable=True)

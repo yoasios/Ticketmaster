@@ -14,6 +14,8 @@ class BookingInput(BaseModel):
     front_seat_price: Optional[int] = None
     middle_seat_price: Optional[int] = None
     back_seat_price: Optional[int] = None
+    # Flat per-seat price (optional, for venues WITHOUT seat sections)
+    seat_price: Optional[float] = None
 
     @validator('how_long')
     def validate_duration(cls, v):
@@ -67,4 +69,10 @@ class BookingInput(BaseModel):
     def validate_section_prices(cls, v):
         if v is not None and v <= 0:
             raise ValueError('Section prices must be greater than 0')
+        return v
+
+    @validator('seat_price')
+    def validate_seat_price(cls, v):
+        if v is not None and v <= 0:
+            raise ValueError('Seat price must be greater than 0')
         return v

@@ -8,6 +8,7 @@ class SeatSection(str, enum.Enum):
     FRONT = "front"
     MIDDLE = "middle"
     BACK = "back"
+    GENERAL = "general"  # single-section seating for venues under 55 capacity
 
 class SeatBookingStatus(str, enum.Enum):
     BOOKED = "booked"

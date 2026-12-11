@@ -190,6 +190,21 @@ async function loadBookSeatsForm(bookingId) {
       }
     });
 
+    // Determine which seat sections this event actually offers.
+    // Sectioned venues (55+) use front/middle/back; smaller venues use a
+    // single 'general' section sized to the venue capacity.
+    const availableSections = ["front", "middle", "back"].filter(
+      s => (eventInfo[`${s}_seats`] || 0) > 0
+    );
+    if ((eventInfo.general_seats || 0) > 0) availableSections.push("general");
+
+    // Show only relevant section tabs; hide the tab bar for single-section events
+    const tabBar = $("#section-tabs");
+    document.querySelectorAll("#section-tabs .tab").forEach(tab => {
+      tab.style.display = availableSections.includes(tab.dataset.section) ? "" : "none";
+    });
+    if (tabBar && availableSections.length <= 1) tabBar.style.display = "none";
+
     // Render seat map function
     const renderSeatMap = (section) => {
       currentSection = section;
@@ -243,8 +258,8 @@ async function loadBookSeatsForm(bookingId) {
       seatMap.replaceChildren(legend, ...seats);
     };
 
-    // Initial render for front section
-    renderSeatMap("front");
+    // Initial render for the first available section
+    renderSeatMap(availableSections[0] || "front");
 
     // Tab switching
     document.querySelectorAll("#section-tabs .tab").forEach(tab => {

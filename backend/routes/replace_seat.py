@@ -4,7 +4,7 @@ from sqlalchemy import and_
 from backend.utility.database import get_db
 from backend.models.participate_in_event import SeatBooking
 from backend.models.book_venue import book_venue as BookingModel
-from backend.models.venues_data import venues as VenuesModel
+from backend.models.venues_data import venue_has_seat_sections, venues as VenuesModel
 from backend.models.user_data import User
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
@@ -56,31 +56,42 @@ def replace_seat(
     if not venue:
         raise HTTPException(status_code=404, detail="Venue not found")
 
-    # Validate venue has seat breakdown
-    if venue.max_capacity < 55:
-        raise HTTPException(
-            status_code=400,
-            detail="This venue does not support seat booking (capacity < 55)"
-        )
+    # Resolve seat section capacity:
+    # - Sectioned venues (55+): front/middle/back sections.
+    # - Normal venues (<55): single 'general' section, requires booking.seat_price.
+    has_sections = venue_has_seat_sections(venue)
 
     # Validate new seat data
     new_section = seat_data.get("seat_section")
     new_number = seat_data.get("seat_number")
 
-    if not new_section or new_section not in ["front", "middle", "back"]:
+    if not new_section or new_section not in ["front", "middle", "back", "general"]:
         raise HTTPException(status_code=400, detail="Invalid seat section")
 
     if not new_number or new_number < 1:
         raise HTTPException(status_code=400, detail="Invalid seat number")
 
-    # Validate new seat section exists in venue
     section_capacity = None
-    if new_section == "front":
-        section_capacity = venue.front_seats
-    elif new_section == "middle":
-        section_capacity = venue.middle_seats
-    elif new_section == "back":
-        section_capacity = venue.back_seats
+    if has_sections:
+        if new_section == "front":
+            section_capacity = venue.front_seats
+        elif new_section == "middle":
+            section_capacity = venue.middle_seats
+        elif new_section == "back":
+            section_capacity = venue.back_seats
+        # "general" -> None -> rejected below
+    else:
+        if new_section != "general":
+            raise HTTPException(
+                status_code=400,
+                detail="This venue has no seat sections; use the 'general' section"
+            )
+        if booking.seat_price is None:
+            raise HTTPException(
+                status_code=400,
+                detail="This event does not offer seat booking (no seat price was set when the venue was booked)"
+            )
+        section_capacity = venue.max_capacity
 
     if section_capacity is None:
         raise HTTPException(
@@ -172,6 +183,8 @@ def replace_seat(
                 seat_price = booking.middle_seat_price
             elif new_section == "back" and booking.back_seat_price:
                 seat_price = booking.back_seat_price
+            elif new_section == "general" and booking.seat_price:
+                seat_price = booking.seat_price
             else:
                 seat_price = 0.0
 

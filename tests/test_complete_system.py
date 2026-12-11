@@ -1147,6 +1147,135 @@ class TestSeatSectionBusinessRules:
 
 
 # ===========================================================================
+# 4c. GENERAL-SECTION SEAT BOOKING (<55 CAPACITY VENUES)
+# ===========================================================================
+
+class TestGeneralSectionSeats:
+    """Venues under 55 capacity sell seats in a single 'general' section,
+    enabled when the booker sets a flat seat_price on the venue booking."""
+
+    async def _booked_event(self, users, tag, seat_price=15, cap=30):
+        owner = await register_user(users, f"{tag}_o")
+        # seat booking enforces the 5-day account-age rule
+        renter = await register_user(users, f"{tag}_r", age_days=10)
+        vid = await create_venue(owner, max_capacity=cap)
+        resp = await book_venue(renter, vid, seat_price=seat_price)
+        assert resp.status_code == 200, resp.text
+        return renter, resp.json()["booking_id"]
+
+    async def test_general_seat_booking_success(self, users):
+        renter, bid = await self._booked_event(users, "gs_ok")
+        r = await book_seat(renter, bid, 5, "general")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["seat_section"] == "general"
+        assert body["seat_number"] == 5
+        assert body["seat_price"] == 15
+
+    async def test_general_seat_without_price_rejected(self, users):
+        """A small-venue booking WITHOUT seat_price cannot sell seats."""
+        owner = await register_user(users, "gs_nop_o")
+        renter = await register_user(users, "gs_nop_r", age_days=10)
+        _, bid = await make_event(owner, renter, seat_venue=False)
+        r = await book_seat(renter, bid, 1, "general")
+        assert r.status_code == 400
+        assert "seat price" in r.json()["detail"].lower()
+
+    async def test_general_seat_number_within_capacity(self, users):
+        renter, bid = await self._booked_event(users, "gs_cap", cap=30)
+        r = await book_seat(renter, bid, 31, "general")
+        assert r.status_code == 400
+        assert "exceeds" in r.json()["detail"].lower()
+
+    async def test_general_seat_duplicate_rejected(self, users):
+        owner = await register_user(users, "gs_dup_o")
+        u1 = await register_user(users, "gs_dup_1", age_days=10)
+        u2 = await register_user(users, "gs_dup_2", age_days=10)
+        vid = await create_venue(owner, max_capacity=30)
+        bid = (await book_venue(u1, vid, seat_price=10)).json()["booking_id"]
+        assert (await book_seat(u1, bid, 3, "general")).status_code == 200
+        r = await book_seat(u2, bid, 3, "general")
+        assert r.status_code == 409
+
+    async def test_general_seat_explicit_price_override(self, users):
+        renter, bid = await self._booked_event(users, "gs_ovr", seat_price=15)
+        r = await book_seat(renter, bid, 2, "general", seat_price=25)
+        assert r.status_code == 200
+        assert r.json()["seat_price"] == 25
+
+    async def test_general_seat_cancel_and_rebook(self, users):
+        owner = await register_user(users, "gs_cncl_o")
+        u1 = await register_user(users, "gs_cncl_1", age_days=10)
+        u2 = await register_user(users, "gs_cncl_2", age_days=10)
+        vid = await create_venue(owner, max_capacity=30)
+        bid = (await book_venue(u1, vid, seat_price=10)).json()["booking_id"]
+        pid = (await book_seat(u1, bid, 4, "general")).json()["participant_id"]
+        await u1.put(f"/cancel_seat_booking/{pid}")
+        r = await book_seat(u2, bid, 4, "general")
+        assert r.status_code == 200
+        assert r.json()["participant_id"] == pid
+
+    async def test_general_seat_replace(self, users):
+        renter, bid = await self._booked_event(users, "gs_rep")
+        pid = (await book_seat(renter, bid, 1, "general")).json()["participant_id"]
+        r = await renter.put(
+            f"/replace_seat/{pid}", json={"seat_section": "general", "seat_number": 9}
+        )
+        assert r.status_code == 200
+        assert "general" in r.json()["new_seat"]
+
+    async def test_general_section_rejected_on_sectioned_venue(self, users):
+        owner = await register_user(users, "gs_sec_o")
+        renter = await register_user(users, "gs_sec_r", age_days=10)
+        _, bid = await make_event(owner, renter, seat_venue=True)
+        r = await book_seat(renter, bid, 1, "general")
+        assert r.status_code == 400
+
+    async def test_seat_price_rejected_on_sectioned_booking(self, users):
+        """Flat seat_price is only for non-sectioned venues."""
+        owner = await register_user(users, "gs_mix_o")
+        renter = await register_user(users, "gs_mix_r")
+        vid = await create_seat_venue(owner)
+        r = await book_venue(renter, vid, seat_price=10, **DEFAULT_SECTION_PRICES)
+        assert r.status_code == 400
+
+    async def test_seat_price_with_section_prices_rejected(self, users):
+        """Small venues still forbid front/middle/back section prices."""
+        owner = await register_user(users, "gs_mix2_o")
+        renter = await register_user(users, "gs_mix2_r")
+        vid = await create_venue(owner)
+        r = await book_venue(renter, vid, seat_price=10, front_seat_price=5)
+        assert r.status_code == 400
+
+    async def test_seat_price_must_be_positive(self, users):
+        owner = await register_user(users, "gs_neg_o")
+        renter = await register_user(users, "gs_neg_r")
+        vid = await create_venue(owner)
+        r = await book_venue(renter, vid, seat_price=0)
+        assert r.status_code == 422
+        r = await book_venue(renter, vid, seat_price=-5)
+        assert r.status_code == 422
+
+    async def test_event_seats_exposes_general_info(self, users):
+        renter, bid = await self._booked_event(users, "gs_info")
+        await book_seat(renter, bid, 1, "general")
+        r = await renter.get(f"/event_seats/{bid}")
+        assert r.status_code == 200
+        info = r.json()["event_info"]
+        assert info["general_seats"] == 30
+        assert info["seat_price"] == 15
+        assert info["general_seat_price"] == 15
+        assert info["front_seats"] is None
+
+    async def test_my_bookings_exposes_seat_availability(self, users):
+        renter, _ = await self._booked_event(users, "gs_mb")
+        r = await renter.get("/my_bookings")
+        booking = r.json()["bookings"][0]
+        assert booking["seat_price"] == 15
+        assert booking["venue_has_seat_sections"] is False
+
+
+# ===========================================================================
 # 5. VENUE BOOKING LIFECYCLE
 # ===========================================================================
 
@@ -1530,7 +1659,8 @@ class TestSeatBooking:
         assert "cancelled" in r.json()["detail"].lower()
 
     async def test_seat_booking_small_venue_rejected(self, users):
-        """Seat booking only for venues with 55+ capacity."""
+        """Small venues only support the 'general' section - front/middle/back
+        are rejected."""
         owner = await register_user(users, "seat_sv_o")
         renter = await register_user(users, "seat_sv_r", age_days=10)
         _, bid = await make_event(owner, renter, seat_venue=False)

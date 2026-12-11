@@ -36,6 +36,11 @@ function mountBookingForm(venue) {
   const hasSeatSections = venueHasSeatSections(venue);
   const sectionPricing = $("#section-pricing");
   sectionPricing.hidden = !hasSeatSections;
+  const seatPriceField = $("#seat-price-field");
+  seatPriceField.hidden = hasSeatSections;
+  const seatPriceInput = form.elements.seat_price;
+  seatPriceInput.disabled = hasSeatSections;
+  if (hasSeatSections) seatPriceInput.value = "";
   const sectionPriceInputs = SECTION_PRICE_FIELDS.map(([priceField]) => {
     const input = form.elements[priceField];
     input.disabled = !hasSeatSections;
@@ -107,6 +112,13 @@ function mountBookingForm(venue) {
     } else if (SECTION_PRICE_FIELDS.some(([priceField]) => f[priceField].value !== "")) {
       notify(box, "error", "Section pricing is only available for venues with seat sections.");
       return;
+    } else if (f.seat_price.value !== "") {
+      const seatPrice = Number(f.seat_price.value);
+      if (!Number.isFinite(seatPrice) || seatPrice <= 0) {
+        notify(box, "error", "Seat price must be greater than 0.");
+        return;
+      }
+      payload.seat_price = seatPrice;
     }
 
     box.replaceChildren();
@@ -189,8 +201,9 @@ function bookingItem(b) {
     });
     actions.append(cancel);
 
-    // Add "View seats" button if venue has seat capacity (55+)
-    if (b.venue_max_capacity && b.venue_max_capacity >= 55) {
+    // Add "View seats"/"Book seats" when the event offers seat sales:
+    // sectioned venues (55+) or any booking with a flat seat price.
+    if (b.venue_has_seat_sections || (b.seat_price !== null && b.seat_price !== undefined)) {
       const viewSeats = h("a", { class: "btn btn-outline btn-sm", href: `event-seats.html?booking_id=${b.booking_id}` }, "View seats");
       actions.append(viewSeats);
       const bookSeats = h("a", { class: "btn btn-primary btn-sm", href: `book-seats.html?booking_id=${b.booking_id}` }, "Book seats");

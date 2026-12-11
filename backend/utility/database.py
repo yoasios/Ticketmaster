@@ -27,3 +27,28 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def ensure_columns():
+    """Lightweight SQLite migration: add columns introduced after initial
+    schema creation. create_all() only creates missing tables, not columns.
+    Safe to call on every startup; no-ops on non-SQLite databases."""
+    if not DATABASE_URL or not DATABASE_URL.startswith("sqlite"):
+        return
+    migrations = [
+        ("book_venue", "seat_price", "FLOAT"),
+    ]
+    try:
+        with engine.begin() as conn:
+            for table, column, ddl_type in migrations:
+                cols = {
+                    row[1]
+                    for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")
+                }
+                if column not in cols:
+                    conn.exec_driver_sql(
+                        f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}"
+                    )
+    except Exception:
+        # Table may not exist yet (first run) - create_all handles it
+        pass

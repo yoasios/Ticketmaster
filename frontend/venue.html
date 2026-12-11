@@ -72,6 +72,13 @@
                 </div>
               </div>
             </div>
+
+            <div id="seat-price-field" class="field" hidden style="margin-top: 16px;">
+              <label for="seat_price">Seat price <small>(optional)</small></label>
+              <input id="seat_price" name="seat_price" type="number" min="0" step="0.01" placeholder="e.g. 15">
+              <p class="muted">Set a flat price per seat to let attendees book individual seats (single general section).</p>
+            </div>
+
             <p id="estimate" class="muted" aria-live="polite"></p>
             <button id="book-btn" class="btn btn-primary" type="submit">Book venue</button>
           </fieldset>
