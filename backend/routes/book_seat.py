@@ -7,7 +7,7 @@ from backend.utility.database import get_db
 from backend.schemas.seat_booking_input import SeatBookingInput
 from backend.models.participate_in_event import SeatBooking
 from backend.models.book_venue import book_venue as BookingModel
-from backend.models.venues_data import venues as VenuesModel
+from backend.models.venues_data import SEAT_SECTION_MIN_CAPACITY, venues as VenuesModel
 from backend.models.user_data import User
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
@@ -93,10 +93,10 @@ def book_seat(
         raise HTTPException(status_code=404, detail="Venue not found")
 
     # Step 6: Strictly check if venue has seat breakdown (55+ capacity)
-    if venue.max_capacity < 55:
+    if venue.max_capacity < SEAT_SECTION_MIN_CAPACITY:
         raise HTTPException(
             status_code=400,
-            detail="Seat booking is only available for venues with 55+ capacity"
+            detail=f"Seat booking is only available for venues with {SEAT_SECTION_MIN_CAPACITY}+ capacity"
         )
 
     # Step 7: Strictly check if venue has the requested seat section configured

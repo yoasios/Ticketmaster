@@ -33,11 +33,13 @@ class BookingInput(BaseModel):
     def validate_date(cls, v):
         try:
             booking_date = datetime.fromisoformat(v)
-            if booking_date < datetime.now():
-                raise ValueError('Booking date cannot be in the past')
-            return v
-        except ValueError:
+        except (ValueError, TypeError):
             raise ValueError('Invalid date format. Use ISO format (YYYY-MM-DD)')
+        # Compare like-with-like: aware inputs need an aware "now"
+        now = datetime.now(booking_date.tzinfo) if booking_date.tzinfo else datetime.now()
+        if booking_date < now:
+            raise ValueError('Booking date cannot be in the past')
+        return v
 
     @validator('entry_time')
     def validate_entry_time(cls, v, values):

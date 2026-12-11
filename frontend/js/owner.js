@@ -5,6 +5,13 @@ let editingVenue = null;
 
 const NUMERIC_FIELDS = ["price_per_hour", "max_capacity", "front_seats", "middle_seats", "back_seats"];
 const TEXT_FIELDS = ["name", "description", "location", "category", "status"];
+const SEAT_FIELDS = ["front_seats", "middle_seats", "back_seats"];
+const SEAT_FIELD_WRAPPERS = {
+  front_seats: "front-seat-field",
+  middle_seats: "middle-seat-field",
+  back_seats: "back-seat-field"
+};
+const SEAT_SECTION_MIN_CAPACITY = 55;
 
 async function initMyVenuesPage() {
   renderNav("venues");
@@ -13,6 +20,7 @@ async function initMyVenuesPage() {
   $("#new-venue-btn").addEventListener("click", () => openVenueForm(null));
   $("#cancel-form").addEventListener("click", closeVenueForm);
   $("#venue-form").addEventListener("submit", submitVenueForm);
+  $("#max_capacity").addEventListener("input", syncSeatBreakdownFields);
   loadMyVenues();
 }
 
@@ -57,6 +65,22 @@ function myVenueItem(v) {
       h("button", { class: "btn btn-outline btn-sm", type: "button", onclick: () => showVenueBookings(v) }, "View bookings")));
 }
 
+function venueCapacityRequiresSeatBreakdown(capacity) {
+  return Number.isFinite(capacity) && capacity >= SEAT_SECTION_MIN_CAPACITY;
+}
+
+function syncSeatBreakdownFields() {
+  const capacity = Number($("#venue-form").elements.max_capacity.value);
+  const required = venueCapacityRequiresSeatBreakdown(capacity);
+  for (const field of SEAT_FIELDS) {
+    const input = $("#venue-form").elements[field];
+    $(`#${SEAT_FIELD_WRAPPERS[field]}`).hidden = !required;
+    input.disabled = !required;
+    input.required = required;
+  }
+  $("#seat-breakdown-note").hidden = !required;
+}
+
 function openVenueForm(venue) {
   editingVenue = venue;
   const form = $("#venue-form");
@@ -71,6 +95,7 @@ function openVenueForm(venue) {
   } else {
     form.elements.status.value = "active";
   }
+  syncSeatBreakdownFields();
   $("#form-section").hidden = false;
   $("#form-section").scrollIntoView({ behavior: "smooth", block: "start" });
   form.elements.name.focus();
@@ -90,9 +115,31 @@ async function submitVenueForm(e) {
   const btn = $("#save-btn");
   const f = form.elements;
 
+  const capacity = Number(f.max_capacity.value);
+  const requiresSeatBreakdown = venueCapacityRequiresSeatBreakdown(capacity);
+  const payloadFields = [
+    ...TEXT_FIELDS,
+    ...NUMERIC_FIELDS.filter(key => !SEAT_FIELDS.includes(key) || requiresSeatBreakdown)
+  ];
+
   const values = {};
   for (const key of TEXT_FIELDS) values[key] = f[key].value.trim();
-  for (const key of NUMERIC_FIELDS) values[key] = Number(f[key].value);
+  for (const key of NUMERIC_FIELDS) {
+    if (SEAT_FIELDS.includes(key) && !requiresSeatBreakdown) continue;
+    values[key] = f[key].value === "" ? null : Number(f[key].value);
+  }
+
+  if (requiresSeatBreakdown) {
+    const seatCounts = SEAT_FIELDS.map(key => values[key]);
+    if (seatCounts.some(count => count === null || !Number.isInteger(count) || count < 0)) {
+      notify(box, "error", "Front, middle, and back seat counts must be whole numbers.");
+      return;
+    }
+    if (seatCounts.reduce((total, count) => total + count, 0) !== capacity) {
+      notify(box, "error", "Front + middle + back seats must equal max capacity.");
+      return;
+    }
+  }
 
   box.replaceChildren();
   setBusy(btn, true, "Saving…");
@@ -100,9 +147,11 @@ async function submitVenueForm(e) {
     if (editingVenue) {
       // Send only the fields that changed (the update endpoint treats omitted fields as unchanged).
       const changes = {};
-      for (const key of [...TEXT_FIELDS, ...NUMERIC_FIELDS]) {
+      for (const key of payloadFields) {
         const original = editingVenue[key];
-        const same = NUMERIC_FIELDS.includes(key) ? Number(original) === values[key] : String(original ?? "") === values[key];
+        const same = NUMERIC_FIELDS.includes(key)
+          ? (original === null || original === undefined ? null : Number(original)) === values[key]
+          : String(original ?? "") === values[key];
         if (!same) changes[key] = values[key];
       }
       if (!Object.keys(changes).length) {

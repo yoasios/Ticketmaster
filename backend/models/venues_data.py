@@ -2,6 +2,32 @@ from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, UniqueCons
 from backend.utility.database import Base
 from datetime import datetime, timezone
 
+SEAT_SECTION_MIN_CAPACITY = 55
+SEAT_SECTION_FIELDS = ("front_seats", "middle_seats", "back_seats")
+
+
+def validate_seat_breakdown(max_capacity, front_seats, middle_seats, back_seats):
+    counts = (front_seats, middle_seats, back_seats)
+
+    if max_capacity >= SEAT_SECTION_MIN_CAPACITY:
+        if any(count is None for count in counts):
+            raise ValueError(
+                "Venues with 55+ capacity must specify front, middle, and back seat counts"
+            )
+        if sum(counts) != max_capacity:
+            raise ValueError(
+                f"Seat counts must sum to max capacity ({max_capacity})"
+            )
+    elif any(count is not None for count in counts):
+        raise ValueError("Seat sections are only available for venues with 55+ capacity")
+
+
+def venue_has_seat_sections(venue):
+    return venue.max_capacity >= SEAT_SECTION_MIN_CAPACITY and all(
+        getattr(venue, field) is not None for field in SEAT_SECTION_FIELDS
+    )
+
+
 class venues(Base):
     __tablename__ = "venues"
     

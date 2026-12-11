@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from backend.utility.database import get_db
 from backend.schemas.bookin_input import BookingInput
 from backend.models.book_venue import book_venue as BookingModel
-from backend.models.venues_data import venues as VenuesModel
+from backend.models.venues_data import venue_has_seat_sections, venues as VenuesModel
 from backend.models.user_data import User
 from backend.auth.auth import get_authenticated_user
 from backend.redis.redis_client import cache
@@ -74,7 +74,76 @@ def book_venue(
             detail="You cannot book a venue that you own"
         )
 
-    # Step 4: Calculate event end time for Redis lock TTL
+    # Step 4: Calculate total price before acquiring the venue lock
+    has_seat_sections = venue_has_seat_sections(venue)
+    section_prices = {
+        "front": booking_data.front_seat_price,
+        "middle": booking_data.middle_seat_price,
+        "back": booking_data.back_seat_price,
+    }
+
+    if has_seat_sections:
+        missing_prices = [name for name, price in section_prices.items() if price is None]
+        if missing_prices:
+            raise HTTPException(
+                status_code=400,
+                detail="Venue has seat sections; front, middle, and back seat prices are required"
+            )
+
+        avg_seats = venue.max_capacity / 3
+        base_price_per_seat = venue.price_per_hour / avg_seats if avg_seats > 0 else venue.price_per_hour
+        min_reasonable_price = max(1, int(base_price_per_seat * 0.5))
+        max_reasonable_price = int(base_price_per_seat * 10)
+
+        for section_name, price in section_prices.items():
+            if price < min_reasonable_price or price > max_reasonable_price:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"{section_name.capitalize()} seat price (${price}) is outside reasonable range (${min_reasonable_price}-${max_reasonable_price})"
+                )
+
+        section_total = (
+            (booking_data.front_seat_price * venue.front_seats) +
+            (booking_data.middle_seat_price * venue.middle_seats) +
+            (booking_data.back_seat_price * venue.back_seats)
+        )
+        total_price = section_total * booking_data.how_long
+
+        max_reasonable_total = venue.price_per_hour * booking_data.how_long * 10
+        if total_price > max_reasonable_total:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Total price (${total_price}) exceeds maximum reasonable limit (${max_reasonable_total})"
+            )
+
+        logger.info(
+            f"Section pricing: Front ${booking_data.front_seat_price}x{venue.front_seats} + "
+            f"Middle ${booking_data.middle_seat_price}x{venue.middle_seats} + "
+            f"Back ${booking_data.back_seat_price}x{venue.back_seats} = ${section_total}/hour x "
+            f"{booking_data.how_long}h = ${total_price}"
+        )
+    else:
+        if any(price is not None for price in section_prices.values()):
+            raise HTTPException(
+                status_code=400,
+                detail="Section pricing is only available for venues with 55+ capacity and seat sections"
+            )
+        total_price = venue.price_per_hour * booking_data.how_long
+        logger.info(
+            f"Standard pricing: Venue price ${venue.price_per_hour}/h x "
+            f"{booking_data.how_long}h = ${total_price}"
+        )
+
+    # Validate attendee limit against venue capacity (before acquiring the lock
+    # so a rejected request never leaves a stale venue lock behind)
+    if booking_data.how_many_people is not None:
+        if booking_data.how_many_people > venue.max_capacity:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Attendee limit ({booking_data.how_many_people}) exceeds venue capacity ({venue.max_capacity})"
+            )
+
+    # Step 5: Calculate event end time for Redis lock TTL
     # Event end time = booking date + entry time + duration
     booking_date = datetime.fromisoformat(booking_data.date)
     entry_datetime = datetime.fromisoformat(booking_data.entry_time)
@@ -93,7 +162,7 @@ def book_venue(
     )
     event_end_time = event_start + timedelta(hours=booking_data.how_long)
 
-    # Step 5: Atomically check and mark venue as booked (Redis-based real-time availability)
+    # Step 6: Atomically check and mark venue as booked (Redis-based real-time availability)
     # This prevents race conditions - venue is checked and booked in a single atomic operation
     # Now uses event_end_time for correct TTL calculation
     booking_success = cache.try_book_venue_atomic(booking_data.venue_id, event_end_time)
@@ -117,7 +186,7 @@ def book_venue(
             detail="Venue is currently booked and unavailable. Please try again later or choose a different date."
         )
 
-    # Step 6: Check for existing confirmed bookings (with 6-day gap rule and time overlap check)
+    # Step 7: Check for existing confirmed bookings (with 6-day gap rule and time overlap check)
     # booking_date and entry_datetime already calculated above
 
     # Check for existing confirmed bookings (6-day gap rule)
@@ -157,73 +226,6 @@ def book_venue(
                           f"Requested: {new_start.strftime('%H:%M')} - {new_end.strftime('%H:%M')}"
                 )
 
-    # Step 6: Validate attendee limit against venue capacity
-    if booking_data.how_many_people is not None:
-        if booking_data.how_many_people > venue.max_capacity:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Attendee limit ({booking_data.how_many_people}) exceeds venue capacity ({venue.max_capacity})"
-            )
-
-    # Step 7: Calculate total price with validation
-    # If venue has seat breakdown (>= 55 capacity) and user provides section prices, use section pricing
-    # Otherwise, use standard hourly rate pricing
-    if venue.max_capacity >= 55 and venue.front_seats and venue.middle_seats and venue.back_seats:
-        # Venue has seat breakdown - check if user provided section prices
-        if booking_data.front_seat_price and booking_data.middle_seat_price and booking_data.back_seat_price:
-            # Validate section prices are reasonable
-            # Section prices should be within 0.5x to 10x of base price per seat
-            avg_seats = venue.max_capacity / 3
-            base_price_per_seat = venue.price_per_hour / avg_seats if avg_seats > 0 else venue.price_per_hour
-
-            min_reasonable_price = max(1, int(base_price_per_seat * 0.5))
-            max_reasonable_price = int(base_price_per_seat * 10)
-
-            for section_name, price in [
-                ("front", booking_data.front_seat_price),
-                ("middle", booking_data.middle_seat_price),
-                ("back", booking_data.back_seat_price)
-            ]:
-                if price < min_reasonable_price or price > max_reasonable_price:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"{section_name.capitalize()} seat price (${price}) is outside reasonable range (${min_reasonable_price}-${max_reasonable_price})"
-                    )
-
-            # Calculate total using section pricing: (front_price * front_seats + middle_price * middle_seats + back_price * back_seats) * duration
-            section_total = (
-                (booking_data.front_seat_price * venue.front_seats) +
-                (booking_data.middle_seat_price * venue.middle_seats) +
-                (booking_data.back_seat_price * venue.back_seats)
-            )
-            total_price = section_total * booking_data.how_long
-
-            # Validate total price is reasonable (not astronomical)
-            max_reasonable_total = venue.price_per_hour * booking_data.how_long * 10
-            if total_price > max_reasonable_total:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Total price (${total_price}) exceeds maximum reasonable limit (${max_reasonable_total})"
-                )
-
-            logger.info(f"Section pricing: Front ${booking_data.front_seat_price}x{venue.front_seats} + Middle ${booking_data.middle_seat_price}x{venue.middle_seats} + Back ${booking_data.back_seat_price}x{venue.back_seats} = ${section_total}/hour x {booking_data.how_long}h = ${total_price}")
-        else:
-            # Fallback to hourly rate if section prices not provided
-            total_price = venue.price_per_hour * booking_data.how_long
-            logger.info(f"Standard pricing (no section prices provided): Venue price ${venue.price_per_hour}/h x {booking_data.how_long}h = ${total_price}")
-    else:
-        # Venue doesn't have seat breakdown - use standard hourly rate
-        total_price = venue.price_per_hour * booking_data.how_long
-
-        # If user mistakenly provided section prices for a venue without seat breakdown, reject
-        if any([booking_data.front_seat_price, booking_data.middle_seat_price, booking_data.back_seat_price]):
-            raise HTTPException(
-                status_code=400,
-                detail="Section pricing is only available for venues with 55+ capacity and seat breakdown"
-            )
-
-        logger.info(f"Standard pricing (no seat breakdown): Venue price ${venue.price_per_hour}/h x {booking_data.how_long}h = ${total_price}")
-
     # Final validation: total price must be positive and reasonable
     if total_price <= 0:
         raise HTTPException(status_code=400, detail="Total price must be greater than 0")
@@ -234,7 +236,7 @@ def book_venue(
             detail=f"Total price (${total_price}) exceeds maximum allowed limit"
         )
 
-    # Step 8: Create the booking (atomic transaction)
+    # Step 9: Create the booking (atomic transaction)
     # A cancelled booking still occupies the unique (venue_id, user_id, date)
     # slot, so reactivate it in place instead of inserting a new row.
     try:

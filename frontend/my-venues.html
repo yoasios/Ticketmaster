@@ -65,17 +65,20 @@
             <label for="max_capacity">Max capacity</label>
             <input id="max_capacity" name="max_capacity" type="number" min="1" step="1" required>
           </div>
-          <div class="field">
+          <div class="field" id="front-seat-field" hidden>
             <label for="front_seats">Front seats</label>
-            <input id="front_seats" name="front_seats" type="number" min="0" step="1" required>
+            <input id="front_seats" name="front_seats" type="number" min="0" step="1">
           </div>
-          <div class="field">
+          <div class="field" id="middle-seat-field" hidden>
             <label for="middle_seats">Middle seats</label>
-            <input id="middle_seats" name="middle_seats" type="number" min="0" step="1" required>
+            <input id="middle_seats" name="middle_seats" type="number" min="0" step="1">
           </div>
-          <div class="field">
+          <div class="field" id="back-seat-field" hidden>
             <label for="back_seats">Back seats</label>
-            <input id="back_seats" name="back_seats" type="number" min="0" step="1" required>
+            <input id="back_seats" name="back_seats" type="number" min="0" step="1">
+          </div>
+          <div class="field wide" id="seat-breakdown-note" hidden>
+            <p class="muted">Venues with 55+ capacity must split seats into front, middle, and back sections. The three counts must equal max capacity.</p>
           </div>
           <div class="field wide">
             <label for="description">Description</label>

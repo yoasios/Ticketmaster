@@ -1,5 +1,17 @@
 "use strict";
 
+function venueHasSeatSections(venue) {
+  return venue.max_capacity >= 55 &&
+    [venue.front_seats, venue.middle_seats, venue.back_seats]
+      .every(count => count !== null && count !== undefined);
+}
+
+const SECTION_PRICE_FIELDS = [
+  ["front_seat_price", "front_seats"],
+  ["middle_seat_price", "middle_seats"],
+  ["back_seat_price", "back_seats"]
+];
+
 /* ---------- Booking form on the venue page ---------- */
 
 function mountBookingForm(venue) {
@@ -20,19 +32,46 @@ function mountBookingForm(venue) {
   form.elements.date.min = iso;
   if (venue.max_capacity) form.elements.how_many_people.max = venue.max_capacity;
 
-  // Show section pricing only for venues with 55+ capacity
+  // Venues with a complete 55+ seat breakdown must provide all section prices.
+  const hasSeatSections = venueHasSeatSections(venue);
   const sectionPricing = $("#section-pricing");
-  if (venue.max_capacity && venue.max_capacity >= 55) {
-    sectionPricing.hidden = false;
-  }
+  sectionPricing.hidden = !hasSeatSections;
+  const sectionPriceInputs = SECTION_PRICE_FIELDS.map(([priceField]) => {
+    const input = form.elements[priceField];
+    input.disabled = !hasSeatSections;
+    input.required = hasSeatSections;
+    if (!hasSeatSections) input.value = "";
+    return input;
+  });
+
+  const sectionHourlyTotal = () => {
+    if (!hasSeatSections) return null;
+    let total = 0;
+    for (let i = 0; i < SECTION_PRICE_FIELDS.length; i++) {
+      const price = Number(sectionPriceInputs[i].value);
+      if (!Number.isFinite(price) || price <= 0) return null;
+      total += price * Number(venue[SECTION_PRICE_FIELDS[i][1]]);
+    }
+    return total;
+  };
 
   const updateEstimate = () => {
     const hours = Number(form.elements.how_long.value);
-    estimate.textContent = hours > 0
-      ? `Estimated total: ${formatMoney(Number(venue.price_per_hour) * hours)} (the server calculates the final price)`
-      : "";
+    if (!(hours > 0)) {
+      estimate.textContent = "";
+      return;
+    }
+    if (hasSeatSections) {
+      const hourlyTotal = sectionHourlyTotal();
+      estimate.textContent = hourlyTotal === null
+        ? "Enter all three section prices to estimate the total."
+        : `Estimated total: ${formatMoney(hourlyTotal * hours)} (the server calculates the final price)`;
+    } else {
+      estimate.textContent = `Estimated total: ${formatMoney(Number(venue.price_per_hour) * hours)} (the server calculates the final price)`;
+    }
   };
   form.elements.how_long.addEventListener("input", updateEstimate);
+  sectionPriceInputs.forEach(input => input.addEventListener("input", updateEstimate));
 
   form.addEventListener("submit", async e => {
     e.preventDefault();
@@ -49,35 +88,25 @@ function mountBookingForm(venue) {
     };
     if (f.how_many_people.value !== "") payload.how_many_people = Number(f.how_many_people.value);
 
-    // Add section pricing if venue has 55+ capacity and values are provided
-    if (venue.max_capacity && venue.max_capacity >= 55) {
-      if (f.front_seat_price.value !== "") {
-        const frontPrice = Number(f.front_seat_price.value);
-        if (frontPrice < 0) {
-          notify(box, "error", "Front seat price cannot be negative.");
-          setBusy(btn, false);
+    // Sectioned venues require a price for every seat section.
+    if (hasSeatSections) {
+      const sectionPrices = {};
+      for (const [priceField, label] of [
+        ["front_seat_price", "Front"],
+        ["middle_seat_price", "Middle"],
+        ["back_seat_price", "Back"]
+      ]) {
+        const price = Number(f[priceField].value);
+        if (!Number.isInteger(price) || price <= 0) {
+          notify(box, "error", `${label} seat price must be a whole number greater than 0.`);
           return;
         }
-        payload.front_seat_price = frontPrice;
+        sectionPrices[priceField] = price;
       }
-      if (f.middle_seat_price.value !== "") {
-        const middlePrice = Number(f.middle_seat_price.value);
-        if (middlePrice < 0) {
-          notify(box, "error", "Middle seat price cannot be negative.");
-          setBusy(btn, false);
-          return;
-        }
-        payload.middle_seat_price = middlePrice;
-      }
-      if (f.back_seat_price.value !== "") {
-        const backPrice = Number(f.back_seat_price.value);
-        if (backPrice < 0) {
-          notify(box, "error", "Back seat price cannot be negative.");
-          setBusy(btn, false);
-          return;
-        }
-        payload.back_seat_price = backPrice;
-      }
+      Object.assign(payload, sectionPrices);
+    } else if (SECTION_PRICE_FIELDS.some(([priceField]) => f[priceField].value !== "")) {
+      notify(box, "error", "Section pricing is only available for venues with seat sections.");
+      return;
     }
 
     box.replaceChildren();
@@ -87,7 +116,7 @@ function mountBookingForm(venue) {
       box.replaceChildren(h("div", { class: "alert success" },
         h("strong", {}, res.message || "Venue booked."),
         h("div", {}, `Booking #${res.booking_id} · ${res.event_name} · ${res.booking_date} at ${res.entry_time}`),
-        h("div", {}, `${res.duration_hours} h at ${formatMoney(res.venue_price_per_hour)}/h = ${formatMoney(res.total_price)}`),
+        h("div", {}, `${res.duration_hours} h = ${formatMoney(res.total_price)}`),
         h("a", { href: "my-bookings.html" }, "View my bookings")));
       fields.disabled = true; // stop accidental duplicate submissions
     } catch (err) {

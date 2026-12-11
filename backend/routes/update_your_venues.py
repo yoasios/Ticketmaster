@@ -2,7 +2,12 @@ from fastapi import APIRouter, Depends, HTTPException, Response, Request
 from sqlalchemy.orm import Session
 from backend.utility.database import get_db
 from backend.models.user_data import User
-from backend.models.venues_data import venues as VenuesModel
+from backend.models.venues_data import (
+    SEAT_SECTION_FIELDS,
+    SEAT_SECTION_MIN_CAPACITY,
+    validate_seat_breakdown,
+    venues as VenuesModel,
+)
 from backend.models.book_venue import book_venue as BookingModel
 from backend.models.participate_in_event import SeatBooking
 from backend.auth.auth import get_authenticated_user
@@ -56,6 +61,42 @@ def update_your_venues(venue_id: int, venue_update: VenueUpdate, request: Reques
             )
 
         venue.status = venue_update.status
+
+    provided_seat_fields = {
+        field for field in SEAT_SECTION_FIELDS
+        if field in venue_update.model_fields_set
+    }
+    candidate_capacity = (
+        venue_update.max_capacity
+        if venue_update.max_capacity is not None
+        else venue.max_capacity
+    )
+    candidate_seats = {
+        field: (
+            getattr(venue_update, field)
+            if field in venue_update.model_fields_set
+            else getattr(venue, field)
+        )
+        for field in SEAT_SECTION_FIELDS
+    }
+
+    if candidate_capacity < SEAT_SECTION_MIN_CAPACITY:
+        if any(candidate_seats[field] is not None for field in provided_seat_fields):
+            raise HTTPException(
+                status_code=400,
+                detail="Seat sections are only available for venues with 55+ capacity"
+            )
+    else:
+        try:
+            validate_seat_breakdown(
+                candidate_capacity,
+                candidate_seats["front_seats"],
+                candidate_seats["middle_seats"],
+                candidate_seats["back_seats"],
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
     if venue_update.max_capacity is not None:
         if venue_update.max_capacity <= 0:
             raise HTTPException(status_code=400, detail="Max capacity must be greater than 0")
@@ -82,12 +123,13 @@ def update_your_venues(venue_id: int, venue_update: VenueUpdate, request: Reques
                     )
 
         venue.max_capacity = venue_update.max_capacity
-    if venue_update.front_seats is not None:
-        venue.front_seats = venue_update.front_seats
-    if venue_update.middle_seats is not None:
-        venue.middle_seats = venue_update.middle_seats
-    if venue_update.back_seats is not None:
-        venue.back_seats = venue_update.back_seats
+    if candidate_capacity < SEAT_SECTION_MIN_CAPACITY:
+        for field in SEAT_SECTION_FIELDS:
+            setattr(venue, field, None)
+    else:
+        for field in SEAT_SECTION_FIELDS:
+            if field in venue_update.model_fields_set:
+                setattr(venue, field, getattr(venue_update, field))
     
     # Increment version for optimistic locking
     venue.version = current_version + 1

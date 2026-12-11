@@ -253,6 +253,7 @@ Ticketmaster/
 
 **Business Rules**:
 - `max_capacity >= 55` requires all three seat sections to be specified
+- `max_capacity < 55` must not specify seat sections
 - Section counts must sum exactly to `max_capacity`
 - Status automatically managed by booking system (booked status set by Redis lock)
 
@@ -623,9 +624,9 @@ Ticketmaster/
 - category (str, required) - Venue category
 - price_per_hour (float, required, gt: 0) - Hourly rate
 - max_capacity (int, required, gt: 0) - Maximum capacity
-- front_seats (int, optional) - Front section capacity
-- middle_seats (int, optional) - Middle section capacity
-- back_seats (int, optional) - Back section capacity
+- front_seats (int, required for 55+ capacity) - Front section capacity
+- middle_seats (int, required for 55+ capacity) - Middle section capacity
+- back_seats (int, required for 55+ capacity) - Back section capacity
 - status (str, default: "active") - active or inactive
 ```
 
@@ -633,10 +634,10 @@ Ticketmaster/
 1. Validate status is "active" or "inactive" → HTTP 400 if invalid
 2. Validate price_per_hour > 0 → HTTP 400 if invalid
 3. Validate max_capacity > 0 → HTTP 400 if invalid
-4. If max_capacity >= 55, validate seat breakdown:
-   - All three sections must be specified
-   - Section counts must sum to max_capacity
-   → HTTP 400 if invalid
+4. Validate seat breakdown:
+   - If max_capacity >= 55, all three sections must be specified and sum to max_capacity
+   - If max_capacity < 55, seat sections must be omitted
+   → HTTP 422/400 if invalid
 5. Sanitize inputs using input sanitizer
 6. Create venue record with user_id
 7. Clear venue-related Redis cache
@@ -801,9 +802,9 @@ Ticketmaster/
 - entry_time (str, required, format: HH:MM) - Entry time
 - how_long (int, required, ge: 1) - Duration in hours
 - how_many_people (int, optional, ge: 1) - Attendee limit
-- front_seat_price (float, optional) - Front section seat price
-- middle_seat_price (float, optional) - Middle section seat price
-- back_seat_price (float, optional) - Back section seat price
+- front_seat_price (float, required for venues with seat sections) - Front section seat price
+- middle_seat_price (float, required for venues with seat sections) - Middle section seat price
+- back_seat_price (float, required for venues with seat sections) - Back section seat price
 ```
 
 **Validation Steps**:
@@ -816,9 +817,9 @@ Ticketmaster/
 7. Validate booking date not within 6 days of existing booking → HTTP 400 if too soon
 8. Validate entry_time matches booking date → HTTP 400 if mismatch
 9. Validate total price is reasonable (dynamic calculation) → HTTP 400 if unreasonable
-10. If section pricing provided, validate against venue capacity and reasonable ranges → HTTP 400 if invalid
+10. If the venue has seat sections, require all three section prices and validate reasonable ranges; otherwise reject section prices → HTTP 400 if invalid
 11. Atomically lock venue in Redis with TTL = duration
-12. Calculate total price (venue price × duration)
+12. Calculate total price (section pricing when applicable, otherwise venue price × duration)
 13. Create booking record
 14. Commit transaction
 15. Return booking details
