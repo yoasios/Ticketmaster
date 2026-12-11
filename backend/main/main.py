@@ -33,6 +33,7 @@ from backend.routes.cancel_seat_booking import router as cancel_seat_booking_rou
 from backend.routes.update_event import router as update_event_router
 from backend.routes.replace_seat import router as replace_seat_router
 from backend.routes.ws_notifications import router as ws_notifications_router
+from backend.routes.past_notifications import router as past_notifications_router
 from backend.notifications import manager as notification_manager
 from backend.redis.redis_client import cache
 import logging
@@ -93,6 +94,7 @@ app.include_router(cancel_seat_booking_router)
 app.include_router(update_event_router)
 app.include_router(replace_seat_router)
 app.include_router(ws_notifications_router)
+app.include_router(past_notifications_router)
 
 @app.on_event("startup")
 async def startup_event():
