@@ -20,6 +20,7 @@ const Auth = {
   async logout() {
     try {
       await Api.logout();
+      if (typeof Notifications !== "undefined") Notifications.clearStored();
       location.href = "login.html";
     } catch (err) {
       window.alert("Log out failed: " + err.message);
@@ -45,6 +46,7 @@ function initLoginPage() {
     setBusy(btn, true, "Logging in…");
     try {
       await Api.login(form.elements.email.value.trim(), form.elements.password.value);
+      if (typeof Notifications !== "undefined") Notifications.clearStored();
       location.href = safeNext();
     } catch (err) {
       notify(box, "error", err.message);
@@ -71,6 +73,7 @@ function initRegisterPage() {
     setBusy(btn, true, "Creating account…");
     try {
       await Api.signin(f.email.value.trim(), f.username.value.trim(), f.password.value);
+      if (typeof Notifications !== "undefined") Notifications.clearStored();
       location.href = "index.html";
     } catch (err) {
       notify(box, "error", err.message);

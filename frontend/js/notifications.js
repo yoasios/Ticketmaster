@@ -14,6 +14,60 @@ const Notifications = (() => {
   };
 
   const MAX_NOTIFICATIONS = 50;
+  const COOKIE_NAME = "tm_notifs";
+  const MAX_STORED = 15;          // cookie size is capped ~4KB
+  const MAX_BODY_LEN = 140;
+  const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+
+  /* ---------- Cookie persistence (no backend storage needed) ---------- */
+
+  function getCookie(name) {
+    const prefix = name + "=";
+    for (const part of document.cookie.split(";")) {
+      const c = part.trim();
+      if (c.startsWith(prefix)) return decodeURIComponent(c.slice(prefix.length));
+    }
+    return null;
+  }
+
+  function saveCookie() {
+    // Keep only fields we render; newest first; fit under cookie size limit.
+    const slim = state.notifications.slice(0, MAX_STORED).map(n => ({
+      type: n.type || "info",
+      title: n.title || "Notification",
+      body: typeof n.body === "string" ? n.body.slice(0, MAX_BODY_LEN) : "",
+      link: typeof n.link === "string" ? n.link : null,
+      created_at: n.created_at || null,
+      read: !!n.read
+    }));
+    let value = encodeURIComponent(JSON.stringify(slim));
+    // Shrink until it fits (~3.5KB safe under the 4KB browser limit)
+    while (slim.length > 1 && value.length > 3500) {
+      slim.pop();
+      value = encodeURIComponent(JSON.stringify(slim));
+    }
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${COOKIE_NAME}=${value}; path=/; max-age=${COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+  }
+
+  function loadCookie() {
+    const raw = getCookie(COOKIE_NAME);
+    if (!raw) return [];
+    try {
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter(n => n && typeof n === "object") : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function markAllRead() {
+    let changed = false;
+    for (const n of state.notifications) {
+      if (!n.read) { n.read = true; changed = true; }
+    }
+    if (changed) saveCookie();
+  }
 
   function wsUrl() {
     const proto = location.protocol === "https:" ? "wss" : "ws";
@@ -59,7 +113,12 @@ const Notifications = (() => {
     const bell = $("#notif-bell");
     if (panel) panel.hidden = !open;
     if (bell) bell.setAttribute("aria-expanded", String(open));
-    if (open) renderPanel();
+    if (open) {
+      markAllRead();
+      state.unread = 0;
+      updateBadge();
+      renderPanel();
+    }
   }
 
   function togglePanel() {
@@ -67,6 +126,15 @@ const Notifications = (() => {
     if (state.panelOpen) {
       state.unread = 0;
       updateBadge();
+    }
+  }
+
+  function markRead(n) {
+    if (n && !n.read) {
+      n.read = true;
+      if (state.unread > 0) state.unread -= 1;
+      updateBadge();
+      saveCookie();
     }
   }
 
@@ -97,24 +165,33 @@ const Notifications = (() => {
   }
 
   function openNotification(n) {
+    markRead(n);
     if (n.link) location.href = n.link;
   }
 
-  function clearAll() {
+  function clearStored() {
     state.notifications = [];
     state.unread = 0;
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${COOKIE_NAME}=; path=/; max-age=0; SameSite=Lax${secure}`;
+  }
+
+  function clearAll() {
+    clearStored();
     updateBadge();
     renderPanel();
   }
 
   function addNotification(n) {
     if (!n || typeof n !== "object") return;
+    n.read = false;
     state.notifications.unshift(n);
     if (state.notifications.length > MAX_NOTIFICATIONS) {
       state.notifications.length = MAX_NOTIFICATIONS;
     }
     state.unread += 1;
     updateBadge();
+    saveCookie();
     if (state.panelOpen) renderPanel();
     showToast(n);
   }
@@ -196,6 +273,10 @@ const Notifications = (() => {
     const page = document.body.dataset.page;
     if (page === "login" || page === "register") return;
     ensureDom();
+    // Restore notification history from cookie so it survives reloads.
+    state.notifications = loadCookie();
+    state.unread = state.notifications.filter(n => !n.read).length;
+    updateBadge();
     connect();
     // If the user logs out in another tab / session expires, stop retrying quietly.
     document.addEventListener("visibilitychange", () => {
@@ -203,7 +284,7 @@ const Notifications = (() => {
     });
   }
 
-  return { init };
+  return { init, clearStored };
 })();
 
 document.addEventListener("DOMContentLoaded", () => Notifications.init());
